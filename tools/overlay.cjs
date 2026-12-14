@@ -4,7 +4,7 @@
    green=bumper, cyan=post/passive, blue=flipper, lime=ramp path (entrance circle), purple=saucer/tunnel, grey=rollover. */
 const path = require('node:path'), { execFileSync } = require('node:child_process'), fs = require('node:fs');
 const root = path.resolve(__dirname, '..');
-require(root + '/engine.js'); require(root + '/tables.js'); require(root + '/tables/quest.js'); require(root + '/tables/spy.js'); require(root + '/tables/frenzy.js'); require(root + '/designs.js');
+require(root + '/engine.js'); require(root + '/tables.js'); require(root + '/tables/quest.js'); require(root + '/tables/spy.js'); require(root + '/tables/frenzy.js'); require(root + '/tables/bionic.js'); require(root + '/tables/classicblue.js'); require(root + '/tables/skydeck.js'); require(root + '/designs.js');
 const P = globalThis.Pin, id = process.argv[2], out = path.resolve(process.argv[3] || path.join(root, 'overlay-' + id + '.png'));
 const def = P.TABLES.find((d) => d.id === id); if (!def) { console.error('unknown table ' + id); process.exit(1); }
 const t = def.build();
@@ -16,7 +16,7 @@ const g = {
   saucers: t.saucers.map((s) => ({ x: s.x, y: s.y, r: s.r, to: s.tunnelTo ? [s.tunnelTo.x, s.tunnelTo.y] : null })),
   rollovers: t.rollovers.map((r) => ({ x: r.x, y: r.y, r: r.r })),
 };
-const art = path.join(root, 'assets', id + '-playfield-v2.png');
+const art = path.join(root, 'assets', (t.artId || id) + '-playfield-v2.png');
 const tmp = path.join(require('node:os').tmpdir(), 'overlay-' + id + '.json'); fs.writeFileSync(tmp, JSON.stringify(g));
 const py = String.raw`
 import json,sys

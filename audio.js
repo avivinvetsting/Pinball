@@ -79,6 +79,8 @@
     thunder() { A.noise(1.8, 0.5, 400, 60, 0, 'lowpass'); A.noise(0.15, 0.4, 5000, 1000); },
     wormhole() { A.tone(900, 0.8, 'sine', 0.18, 80); A.noise(0.7, 0.15, 3000, 200); },
     boost() { A.tone(300, 0.18, 'sawtooth', 0.12, 1500); },
+    kickback() { A.tone(160, 0.18, 'sawtooth', 0.22, 1400); A.noise(0.14, 0.3, 600, 3200); A.tone(1047, 0.22, 'triangle', 0.18, 1568, 0.03); },
+    rearm() { [523, 659, 1047].forEach((f, i) => A.tone(f, 0.18, 'triangle', 0.18, null, i * 0.07)); },
     magnet() { A.tone(110, 0.9, 'sine', 0.2, 330); A.tone(112, 0.9, 'sine', 0.2, 335); A.noise(0.6, 0.1, 200, 900); },
     chime(lv) { // EM-style 3 chime unit: 10s high, 100s mid, 1000s low
       const f = [1568, 1175, 784, 523][lv] || 784;
@@ -91,6 +93,9 @@
     menu() { A.tone(700, 0.06, 'square', 0.08); },
     start() { [262, 330, 392, 523].forEach((f, i) => A.tone(f, 0.2, 'square', 0.14, null, i * 0.09)); },
     over() { [392, 330, 262, 196].forEach((f, i) => A.tone(f, 0.35, 'triangle', 0.2, f * 0.95, i * 0.2)); },
+    floorUp() { [440, 587, 784, 1175].forEach((f, i) => { A.tone(f, 0.16, 'triangle', 0.18, f * 1.03, i * 0.055); A.tone(f * 2, 0.12, 'sine', 0.08, null, i * 0.055 + 0.01); }); },
+    floorDrop() { A.tone(520, 0.22, 'sine', 0.14, 160); A.noise(0.18, 0.12, 1600, 400); },
+    floorLand() { A.tone(190, 0.07, 'triangle', 0.18, 95); A.noise(0.05, 0.18, 2200, 900); },
   };
   A.play = function (name, a) {
     if (!A.sfxOn || !A.ctx || !SFX[name]) return;

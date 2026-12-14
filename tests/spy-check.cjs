@@ -1,7 +1,7 @@
 /* SPY ESPIONAGE playability check: plunger, lane/ramp/saucer reachability, flipper shots, stuck balls.
    Usage: node tests/spy-check.cjs */
 const path = require('node:path'), root = path.resolve(__dirname, '..');
-require(root + '/engine.js'); require(root + '/tables.js'); require(root + '/tables/quest.js'); require(root + '/tables/spy.js'); require(root + '/tables/frenzy.js'); require(root + '/designs.js');
+require(root + '/engine.js'); require(root + '/tables.js'); require(root + '/tables/quest.js'); require(root + '/tables/spy.js'); require(root + '/tables/frenzy.js'); require(root + '/tables/bionic.js'); require(root + '/tables/classicblue.js'); require(root + '/tables/skydeck.js'); require(root + '/designs.js');
 const P = globalThis.Pin, def = P.TABLES.find((d) => d.id === 'spy');
 const HZ = 480; let seed = 12345; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 let failures = 0; const fail = (m) => { failures++; console.log('  FAIL: ' + m); };

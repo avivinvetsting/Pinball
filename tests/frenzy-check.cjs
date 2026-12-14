@@ -1,5 +1,5 @@
 /* ARCADE FRENZY playability: plunger, lane/orbit/ramp entrances, exits, real flipper shots. Run: node tests/frenzy-check.cjs */
-require('../engine.js'); require('../tables.js'); require('../tables/quest.js'); require('../tables/spy.js'); require('../tables/frenzy.js'); require('../designs.js');
+require('../engine.js'); require('../tables.js'); require('../tables/quest.js'); require('../tables/spy.js'); require('../tables/frenzy.js'); require('../tables/bionic.js'); require('../tables/classicblue.js'); require('../tables/skydeck.js'); require('../designs.js');
 const P = globalThis.Pin, def = P.TABLES.find((d) => d.id === 'frenzy');
 let fail = 0; const report = (ok, m) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
 const mk = (ev) => { const tb = def.build(); return [tb, new P.World(tb, { event: ev })]; };
@@ -55,4 +55,23 @@ for (const fi of [0, 1]) {
   }
   console.log(`flipper ${fi ? 'RIGHT' : 'LEFT'} (${n} shots):`, JSON.stringify(tally));
 }
+
+// 4. gravity ramp rollback check
+{
+  let rolledBack = false;
+  const [tb, w] = mk((t) => { if (t === 'rampRollback') rolledBack = true; });
+  const rp = tb.ramps[0];
+  const b = w.addBall(rp.x, rp.y, rp.dx * 240, rp.dy * 240);
+  w.sensors(b);
+  const entered = b.cap === rp;
+  let maxT = 0, minV = b.rampV;
+  for (let i = 0; i < 480 * 3 && b.cap === rp; i++) {
+    w.step();
+    if (b.cap === rp) { maxT = Math.max(maxT, b.rampT); minV = Math.min(minV, b.rampV); }
+  }
+  report(entered && maxT > 0.02 && maxT < 0.24 && minV < 0 && rolledBack && b.cap === null,
+    `gravity ramp rollback: entered=${entered} maxT=${maxT.toFixed(3)} minV=${Math.round(minV)} rolledBack=${rolledBack} released=${b.cap === null}`);
+}
+
 console.log(fail ? 'FAILED ' + fail : 'ALL PASSED');
+process.exit(fail ? 1 : 0);

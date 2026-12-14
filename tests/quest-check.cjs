@@ -1,6 +1,6 @@
 /* DARK QUEST playability checks: plunger launch, every lane / ramp / saucer reachable from the flipper area and exits again,
    plus real flipper shots. Usage: node tests/quest-check.cjs */
-require('../engine.js'); require('../tables.js'); require('../tables/quest.js'); require('../tables/spy.js'); require('../tables/frenzy.js'); require('../designs.js');
+require('../engine.js'); require('../tables.js'); require('../tables/quest.js'); require('../tables/spy.js'); require('../tables/frenzy.js'); require('../tables/bionic.js'); require('../tables/classicblue.js'); require('../tables/skydeck.js'); require('../designs.js');
 const P = globalThis.Pin, def = P.TABLES.find((d) => d.id === 'quest');
 const A = (x, y) => [20 + x * 525 / 972, y * 940 / 1619];
 let fail = 0;

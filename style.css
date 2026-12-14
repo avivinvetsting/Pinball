@@ -474,6 +474,7 @@ aside kbd {
   border: 1px solid color-mix(in srgb, var(--glow, #ffcf5a) 55%, transparent);
   box-shadow: 0 0 22px color-mix(in srgb, var(--glow, #ffcf5a) 25%, transparent);
   text-align: center;
+  direction: ltr;
   font: 800 12px 'Segoe UI', Consolas, sans-serif;
   letter-spacing: 0.5px;
   color: var(--glow, #ffcf5a);

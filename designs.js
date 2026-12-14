@@ -13,7 +13,8 @@
       r:cfg.r||16,
       hold:cfg.hold||0.78,
       ejectAng:cfg.ejectAng!=null?cfg.ejectAng:-Math.PI/2,
-      ejectSpeed:cfg.ejectSpeed||900
+      ejectSpeed:cfg.ejectSpeed||900,
+      floor:cfg.floor||0
     });
     s.tunnelTo={
       x:cfg.x2,
@@ -23,6 +24,7 @@
       label:cfg.label||'SECRET TUNNEL!',
       col:cfg.col||'#ffd24a'
     };
+    if(cfg.toFloor!=null){s.tunnelTo.toFloor=cfg.toFloor;s.tunnelTo.toZ=cfg.toZ||76;}
     const tn={
       x1:cfg.x1,y1:cfg.y1,x2:cfg.x2,y2:cfg.y2,
       label:cfg.label||'SUBWAY',
@@ -35,43 +37,79 @@
     return tn;
   }
   function track(tb, cfg){
-    const first=cfg.curves[0],r=tb.ramp(...first,{minSpd:cfg.minSpd||210,r:24,dur:cfg.dur||2.3,exit:cfg.exit||{vx:0,vy:620}});
+    const first=cfg.curves[0],r=tb.ramp(...first,{minSpd:cfg.minSpd||210,r:24,dur:cfg.dur||2.3,exit:cfg.exit||{vx:0,vy:620},floor:cfg.floor||0,toFloor:cfg.toFloor||0});
     r.pts=[];for(const curve of cfg.curves)for(let i=r.pts.length?1:0;i<=60;i++){const t=i/60,u=1-t,[a,b,c,d]=curve;r.pts.push({x:u*u*u*a[0]+3*u*u*t*b[0]+3*u*t*t*c[0]+t*t*t*d[0],y:u*u*u*a[1]+3*u*u*t*b[1]+3*u*t*t*c[1]+t*t*t*d[1]});}
-    r.upper=true;r.label=cfg.label;r.maxHeight=cfg.height||100;r.color=cfg.color;r.width=cfg.width||34;r.material=cfg.material||'clear';r.arches=cfg.arches||[.2,.5,.8];r.cum=[0];
+    r.upper=true;r.label=cfg.label;r.maxHeight=cfg.height||100;r.color=cfg.color;r.width=cfg.width||34;r.material=cfg.material||'clear';r.arches=cfg.arches||[.2,.5,.8];r.gravityRamp=!!cfg.gravityRamp;r.climbSpd=cfg.climbSpd||380;if(cfg.gPull!=null)r.gPull=cfg.gPull;r.floor=cfg.floor||0;r.toFloor=cfg.toFloor||0;r.cum=[0];
     for(let i=1;i<r.pts.length;i++)r.cum.push(r.cum[i-1]+Math.hypot(r.pts[i].x-r.pts[i-1].x,r.pts[i].y-r.pts[i-1].y));r.len=r.cum.at(-1);
-    r.height=t=>{t=Math.max(0,Math.min(1,t));const s=v=>v*v*(3-2*v);return t<.24?r.maxHeight*s(t/.24):t>.73?r.maxHeight*s((1-t)/.27):r.maxHeight;};
+    r.height=r.toFloor===1
+      ? u=>r.maxHeight*Math.sin(Math.max(0,Math.min(1,u))*Math.PI*0.5)
+      : t=>{t=Math.max(0,Math.min(1,t));const s=v=>v*v*(3-2*v);return t<.24?r.maxHeight*s(t/.24):t>.73?r.maxHeight*s((1-t)/.27):r.maxHeight;};
     r.at=t=>{t=Math.max(0,Math.min(1,t));const d=t*r.len;let i=1;while(i<r.cum.length-1&&r.cum[i]<d)i++;const f=(d-r.cum[i-1])/(r.cum[i]-r.cum[i-1]||1),a=r.pts[i-1],b=r.pts[i];return{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,h:r.height(t)};};
-    r.supports=[];for(const t of [.29,.53,.72]){const p=r.at(t),q=r.at(t+.002),l=Math.hypot(q.x-p.x,q.y-p.y)||1,x=p.x-(q.y-p.y)/l*(r.width/2+2),y=p.y+(q.x-p.x)/l*(r.width/2+2);if(!tb.circles.some(c=>Math.hypot(c.x-x,c.y-y)<c.r+18)&&!tb.props.some(p=>Math.hypot(p.x-x,p.y-y)<(p.r||60)+15)){tb.post(x,y,3,{vis:false});r.supports.push({x,y,h:p.h});}}
+    r.supports=[];for(const t of cfg.supportTs||[.29,.53,.72]){if(r.toFloor===1&&t>0.85)continue;const p=r.at(t),q=r.at(t+.002),l=Math.hypot(q.x-p.x,q.y-p.y)||1,x=p.x-(q.y-p.y)/l*(r.width/2+2),y=p.y+(q.x-p.x)/l*(r.width/2+2);if(!tb.circles.some(c=>Math.hypot(c.x-x,c.y-y)<c.r+18)&&!(tb.props||[]).some(p=>Math.hypot(p.x-x,p.y-y)<(p.r||60)+15)){tb.post(x,y,3,{vis:false});r.supports.push({x,y,h:p.h});}}
     return r;
   }
 
   /* 1. JAZZ BOULEVARD — Asymmetric Split-Level Penthouse, Upper Balcony Flipper, Backstage Subway Tunnel & Saxophone Horn */
   function jazz(){
-    const t=make('neon','JAZZ BOULEVARD');base(t,{flipLen:82});t.topLanes([190,250,310,370],108);
-    t.bumper(202,240,27);t.bumper(366,240,27);t.bumper(284,350,28);
-    t.passive(128,635,23);t.passive(438,635,23);
-    // Upper-left VIP Balcony Flipper
-    t.flipper(78,385,1,48,{mini:true});
-    // Center ENCORE saucer + Surprise Backstage Subway Tunnel to Upper Saxophone Horn!
-    t.saucer(282,455,{kicker:true,r:15,hold:.6,ejectAng:-Math.PI/2,ejectSpeed:740});
-    tunnel(t,{x1:115,y1:485,x2:468,y2:225,ejectAng:2.35,ejectSpeed:860,label:'SAXOPHONE HORN!',exitLabel:'SAX BLAST',col:'#ffd24a',style:'horn'});
-    // Patrolling Jazz Spotlight mover
-    const mv=t.mover(282,535,70,0,2.3,14);mv.label='JAZZ SPOTLIGHT!';mv.style='spotlight';
-    t.dropBank(-1,400,4,'notes');t.standBank(1,415,3,'brass');
-    t.spinner(75,325,135,325);t.post(75,325,4);t.post(135,325,4);
-    t.poly([[65,210],[65,285],[110,285]],{e:.4});t.poly([[495,220],[495,335],[451,360]],{e:.4});
+    const t=make('neon','JAZZ BOULEVARD');base(t,{flipLen:82});
+    // 1. Upper Arch, Top Rollover Lanes (1-2-3-4) & Enclosed Pop Bumper Bowl
+    t.topLanes([196,248,300,352],104);
+    t.bumper(214,228,25);t.bumper(336,228,25);t.bumper(275,306,26);
+
+    // 2. Left Outer Orbit (SOLO SPIN) + VIP Lounge Island + Sealed Upper-Left VIP Flipper Feeder
+    t.spinner(20,285,88,285);t.post(23,285,3);t.post(85,285,3);
+    t.poly([[88,200],[126,225],[126,320],[92,338],[88,200]],{e:.4});
+    t.post(88,200,3);t.post(126,225,3);t.post(126,320,3);t.post(92,338,3);
+    t.poly([[20,340],[62,380],[20,402],[20,340]],{e:.3});
+    t.flipper(58,392,1,50,{mini:true});
+
+    // 3. Backstage Subway Scoop Pocket (Mid-Left) -> Upper-Right Saxophone Horn + Angled 3-Standup BRASS SECTION
+    tunnel(t,{x1:88,y1:492,x2:472,y2:232,r:16,ejectAng:2.25,ejectSpeed:860,label:'SAXOPHONE HORN!',exitLabel:'SAX BLAST',col:'#ffd24a',style:'horn'});
+    t.poly([[58,510],[58,474],[81,466],[104,472],[114,496],[120,492],[110,462],[81,450],[48,466],[48,516],[58,510]],{e:.3});
+    t.post(58,510,4);t.post(114,496,4);
+    // 3 standup targets along (84, 554) -> (120, 628) with closed backing 5px behind so targets always trigger first
+    for(let i=0;i<3;i++){
+      const dx=12,dy=74/3;
+      t.wall(84+dx*(i+.08),554+dy*(i+.08),84+dx*(i+.92),554+dy*(i+.92),{kind:'stand',group:'brass',e:.35,vis:false});
+    }
+    t.poly([[79,556],[64,564],[100,638],[115,630],[79,556]],{e:.35});
+    t.post(82,550,4);t.post(122,632,4);
+
+    // 4. Center Vinyl Stage, Hooded ENCORE Kickout Scoop & Patrolling Spotlight
+    t.props.push({kind:'vinyl',x:278,y:368,r:32});
+    t.poly([[250,442],[264,416],[292,416],[306,442],[296,412],[278,400],[260,412],[250,442]],{e:.35});
+    t.post(250,442,4);t.post(306,442,4);t.post(264,413,3,{vis:false});t.post(292,413,3,{vis:false});
+    t.saucer(278,438,{kicker:true,r:15,hold:.6,ejectAng:Math.PI/2-0.28,ejectSpeed:680});
+    const mv=t.mover(278,535,62,0,2.2,14);mv.label='JAZZ SPOTLIGHT!';mv.style='spotlight';
+
+    // 5. Right Saxophone Stage Island, Rubber Rebound Triangle & Angled 4-Drop-Target Bank (FOUR-BEAT BONUS)
+    t.poly([[545,240],[492,258],[492,335],[545,360],[545,240]],{e:.4});
+    t.post(492,335,3);
+    t.rubberTri([432,275],[456,315],[430,345],'#20a795','J');
+    t.bank(442,410,498,538,4,'notes',{back:-12});
+    t.poly([[453,405],[545,376],[545,555],[509,533]],{e:.3});
+    t.post(440,412,4);t.post(500,542,4);
+
+    // 6. Realistic Lower Playfield (Inlane/Outlane Top Posts, Mid Rollovers & Physical/3D Bottom Apron)
+    t.passive(56,676,8);t.passive(509,676,8);
+    t.rollover(205,575,'mid',0);t.rollover(350,575,'mid',1);
+    t.poly([[20,885],[175,955],[195,1000]],{e:.25});
+    t.poly([[545,885],[390,955],[370,1000]],{e:.25});
+
     t.structures.push(
-      {pts:[[24,205],[92,205],[112,285],[24,300]],h:34,col:'#5c1830',trim:'#f2c15a',label:'VIP BALCONY'},
-      {pts:[[541,210],[485,210],[451,358],[541,372]],h:38,col:'#5c1830',trim:'#f2c15a',label:'SAXOPHONE STAGE'}
+      {pts:[[88,200],[126,225],[126,320],[92,338]],h:32,col:'#5c1830',trim:'#f2c15a',label:'VIP LOUNGE'},
+      {pts:[[20,340],[62,380],[20,402]],h:28,col:'#5c1830',trim:'#f2c15a',label:''},
+      {pts:[[64,564],[84,554],[120,628],[100,638]],h:28,col:'#5c1830',trim:'#24d8c6',label:'BRASS'},
+      {pts:[[545,240],[492,258],[492,335],[545,360]],h:36,col:'#5c1830',trim:'#f2c15a',label:'SAXOPHONE STAGE'},
+      {pts:[[442,410],[545,376],[545,555],[498,538]],h:30,col:'#5c1830',trim:'#ffd24a',label:'4-BEAT BANK'},
+      {pts:[[20,885],[175,955],[195,998],[20,998]],h:22,col:'#2b0c18',trim:'#f2c15a',label:'FREE PLAY'},
+      {pts:[[545,885],[390,955],[370,998],[545,998]],h:22,col:'#2b0c18',trim:'#f2c15a',label:'JAZZ CLUB'}
     );
-    t.rubberTri([154,405],[156,485],[210,448],'#20a795','J');
-    t.rollover(225,555,'mid',0);t.rollover(340,555,'mid',1);
-    t.props.push({kind:'vinyl',x:282,y:285,r:34});
     t.shotArrows=[
-      {x:115,y:535,ang:-0.15,col:'#ffd24a',label:'SUBWAY TUNNEL',kind:'tunnel'},
-      {x:282,y:500,ang:0,col:'#ff5277',label:'ENCORE',kind:'saucer'},
-      {x:105,y:370,ang:-0.12,col:'#24d8c6',label:'SOLO SPIN',kind:'spinner'},
-      {x:490,y:465,ang:0.95,col:'#ffd24a',label:'4-BEAT',kind:'drop'}
+      {x:54,y:332,ang:0,col:'#24d8c6',label:'SOLO ORBIT',kind:'spinner'},
+      {x:112,y:538,ang:-0.52,col:'#ffd24a',label:'SUBWAY SCOOP',kind:'tunnel'},
+      {x:278,y:482,ang:0,col:'#ff5277',label:'ENCORE HOLE',kind:'saucer'},
+      {x:432,y:492,ang:0.85,col:'#ffd24a',label:'4-BEAT BANK',kind:'drop'}
     ];
     t.numbers=true;t.reels=true;t.balls=5;t.word='ENCORE';t.replays=[80000,120000,160000];
     t.labels={drop:'FOUR-BEAT BONUS',stand:'BRASS SECTION',saucer:'ENCORE',ramp:'',bump:'CHIME'};
@@ -206,6 +244,6 @@
 
 
   P.kit={make,track,tunnel};
-  const builders=[jazz,pirates,orbital,manor,inferno,()=>P.BP.quest(),()=>P.BP.spy(),()=>P.BP.frenzy()],names=['פנטהאוז הג׳אז','מפרץ הקראקן','סייבר־ארנה 2099','קטקומבות חצות','קלדרת הגיהנום','מבצר האופל','מבצע ריגול','טירוף ארקייד'],diffs=[1,2,3,4,5,4,3,5];
+  const builders=[jazz,pirates,orbital,manor,inferno,()=>P.BP.quest(),()=>P.BP.spy(),()=>P.BP.frenzy(),()=>P.BP.bionic(),()=>P.BP.classicblue(),()=>P.BP.skydeck()],names=['פנטהאוז הג׳אז','מפרץ הקראקן','סייבר־ארנה 2099','קטקומבות חצות','קלדרת הגיהנום','מבצר האופל','מבצע ריגול','טירוף ארקייד','אייס ביוני 78','קלאסיק בלו פרו','סקיי דק דו־קומתי'],diffs=[1,2,3,4,5,4,3,5,3,2,4];
   P.TABLES=builders.map((build,i)=>{const t=build();return{id:t.id,name:t.name,he:names[i],diff:diffs[i],build,desc:t.signature,styleTag:t.styleTag};});
 })(globalThis.Pin);

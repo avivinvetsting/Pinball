@@ -57,21 +57,19 @@
     t.bank(124.2,471.5,115,591.1,3,'cia',{back:8});
     // ---- RIGHT: lane from the top junction down to the right inlane ----
     t.wall(509,258,509,770);
-    // inner wall: U hook (Safehouse U) -> right lane -> ring corner -> long "Lane Guides" band upper wall
-    W([[392,152],[394,132],[406,117],[425,111],[447,116],[466,135],[474,165],[474,230],[474,300],[474,370]],4);
-    // long "Lane Guides" band upper wall = bowl floor; its right end opens into the right lane (bowl drains there)
-    wp([[474,450],[452,443],[398,423],[344,403],[290,383],[236,363],[206,352]]);
-    // band lower wall (the field ceiling) from the entrance gap to the S-P-Y bank
-    wp([[182,384],[236,404],[290,424],[344,444],[385,458]]);
+    // inner wall: U hook (Safehouse U) -> right lane (open at y=230 so shots from the flippers can reach Safehouse R & Wire Ramp)
+    W([[392,152],[394,132],[406,117],[430,104],[455,118],[466,135],[474,165],[474,230]],4);
+    // two short open lane guides under the bumper bowl with a 100px wide central opening
+    t.wall(206,352,255,370,{e:0.35});
+    t.wall(355,406,425,432,{e:0.35});
     // S-P-Y 4-bank (mounted on the lower-right wall, face toward the field)
     t.bank(447,483,452,610,4,'spy',{back:-8});
     t.wall(464,470,443,486); // sloped roof over the S-P-Y bank so nothing rests on its top
     wp([[460,610],[462,632],[466,652]]);
-    // ---- inner island (satellite dish) — solid; its right edge continues into the bowl's lower wall with a drain gap ----
-    const isl=[A(272,190),A(300,200),A(358,288),A(322,328),A(300,505),A(268,505),A(190,300),A(182,262)];
+    // ---- inner island (satellite dish) — compact & clear of the bumper triangle ----
+    const isl=[A(265,190),A(300,205),A(335,285),A(295,440),A(265,440),A(192,300),A(184,260)];
     t.poly(isl.concat([isl[0]]),{e:.35});
     t.structures.push({pts:isl,h:26,col:'#0e2e50',trim:'#38d6ff',label:'RADAR ISLAND'});
-    t.poly([A(300,505),A(305,540)],{e:.3});
     
     // ---- A-G-E-N-T lanes: 3 finger dividers + 5 lanes, row of triangles below ----
     for(const x of [247,296.5,349.5]){
@@ -84,8 +82,9 @@
     const triP=(p)=>{for(const[a,b]of[[p[0],p[1]],[p[1],p[2]],[p[2],p[0]]])t.wall(a[0],a[1],b[0],b[1],{kind:'rubber',e:.78,mu:.02,vis:false});(t.rubbers=t.rubbers||[]).push({p,col:'#ff3b5c',label:'B'});};
     const tri=(x,y,hw,h)=>triP([[x,y],[x-hw,y+h],[x+hw,y+h]]);
     for(const x of [232,274,317,359]) tri(x,182,8,16);
-    // ---- 3 pop bumpers (Laser, Decoder, Radar) ----
+    // ---- 3 pop bumpers (Laser, Decoder, Radar) & 3D animated Radar Dish ----
     t.bumper(252,250,23);t.bumper(342,250,23);t.bumper(289,331,23);
+    t.props.push({kind:'radar',x:158,y:155,r:20});
     // ---- SAFEHOUSE EJECT HOLES ----
     t.saucer(447,203,{kicker:true,r:13,hold:.6,ejectAng:2.2,ejectSpeed:700,spread:.4});
     t.saucer(172,433,{kicker:true,r:13,hold:.6,ejectAng:-2.1,ejectSpeed:1000,spread:.1});
@@ -93,19 +92,28 @@
     const bull=(pts)=>{for(let i=0;i<3;i++){const a=pts[i],b=pts[(i+1)%3];t.wall(a[0],a[1],b[0],b[1],{kind:'stand',group:'bull',e:.4,vis:false});}};
     const eq=(cx,cy,ang,r)=>[0,1,2].map(i=>{const a=ang+i*2*PI/3;return[cx+r*Math.cos(a),cy+r*Math.sin(a)];});
     bull(eq(322,478,PI/2+.5,15));bull(eq(364,502,PI/2-.6,15));
-    const rc=[274,546],rr=12;for(let i=0;i<8;i++){const a=i*PI/4+PI/8,b=a+PI/4;t.wall(rc[0]+rr*Math.cos(a),rc[1]+rr*Math.sin(a),rc[0]+rr*Math.cos(b),rc[1]+rr*Math.sin(b),{kind:'stand',group:'radar',e:.45,vis:false});}
+    const rc=[274,546],rr=12;for(let i=0;i<8;i++){const a=i*PI/4,b=a+PI/4;t.wall(rc[0]+rr*Math.cos(a),rc[1]+rr*Math.sin(a),rc[0]+rr*Math.cos(b),rc[1]+rr*Math.sin(b),{kind:'stand',group:'radar',e:.45,vis:false});}
     tri(247,570,10,20);tri(301,567,10,20);
     t.spinner(254,626,294,626);t.post(254,626,4,{vis:false});t.post(294,626,4,{vis:false});
     t.rollover(193,656,'mid',0);t.rollover(356,656,'mid',1);
     // ---- base lower part (copied from base(): slings, inlanes, flippers) — outlanes are sealed as in the drawing ----
     for(const side of [1,-1]){
       const m=side>0?(x)=>x:MX;
-      t.wall(m(56),770,m(56),830);t.post(m(56),770,3);
+      t.wall(m(56),770,m(56),830);t.passive(m(56),766,6);
       t.wall(m(56),830,m(197),876);
       t.sling([m(86),700],[m(86),790],[m(150),822]);
+      t.rollover(m(38),742,'out',side>0?0:1,9);
       t.rollover(m(71),745,'in',side>0?0:1,9);
     }
     t.flipper(195,885,1,78);t.flipper(370,885,-1,78);
+    t.poly([[20,885],[175,955],[195,1000]],{e:0.25});
+    t.poly([[545,885],[390,955],[370,1000]],{e:0.25});
+    t.structures.push(
+      {pts:[[116,471],[124.2,471.5],[115,591.1],[107,590.5]],h:28,col:'#0e2e50',trim:'#38d6ff',label:'C-I-A'},
+      {pts:[[447,483],[455,483],[460,610],[452,610]],h:28,col:'#0e2e50',trim:'#ff3b5c',label:'S-P-Y'},
+      {pts:[[20,885],[175,955],[195,998],[20,998]],h:22,col:'#091d36',trim:'#38d6ff',label:'SPY'},
+      {pts:[[545,885],[390,955],[370,998],[545,998]],h:22,col:'#091d36',trim:'#ff3b5c',label:'ESPIONAGE'}
+    );
     t.status={mb:[{x:252,y:748},{x:282,y:748},{x:312,y:748}],mult:[{x:237,y:786},{x:267,y:786},{x:297,y:786},{x:327,y:786}],saver:{x:282,y:828}};
     // ---- WIRE RAMP "Divisible Infiltration": starts in the right lane, spirals in over the drawn circles, delivers the
     //      ball over the bowl to the "hidden gadget lane" mouth at the left, dropping toward the entrance gap ----

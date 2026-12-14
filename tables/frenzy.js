@@ -28,13 +28,16 @@
     t.plungerSeg=t.wall(545,965,580,965,{vis:false});
     for(const side of [1,-1]){
       const m=side>0?(x)=>x:MX;
-      t.wall(m(56),770,m(56),830);t.post(m(56),770,3);
+      t.wall(m(56),650,m(56),770);t.passive(m(56),650,5);
+      t.wall(m(56),770,m(56),830);
       t.wall(m(56),830,m(197),876);
       t.sling([m(86),700],[m(86),790],[m(150),822]);
       t.rollover(m(38),742,'out',side>0?0:1,9);
       t.rollover(m(71),745,'in',side>0?0:1,9);
     }
     t.flipper(195,885,1,flipLen);t.flipper(370,885,-1,flipLen);
+    t.poly([[20,885],[175,955],[195,1000]],{e:0.25});
+    t.poly([[545,885],[390,955],[370,1000]],{e:0.25});
     t.status={mb:[{x:252,y:748},{x:282,y:748},{x:312,y:748}],mult:[{x:237,y:786},{x:267,y:786},{x:297,y:786},{x:327,y:786}],saver:{x:282,y:828}};
   }
   /* 8. ARCADE FRENZY — figure-eight of two crossing wire ramps (BALL PATH), orbits, top-lane pen, 3 pops, twin 4-banks */
@@ -67,10 +70,16 @@
     t.rubberTri([381,416],[361,450],[381,450],'#ff2bd6','F');
     /* BALL PATH 1 (lower): hook (upper-left) -> diamond left wall -> across the centre -> right inlane */
     const p1=[[185,148],[185,172],[168,205],[158,240],[163,285],[198,331],[247,377],[322,421],[390,452],[430,515],[455,585],[475,635],[492,672]];
-    track(t,{label:'BALL PATH 1',height:112,color:'#ff2bd6',material:'neon',width:26,dur:3.0,arches:[.15,.4,.65,.88],exit:{vx:0,vy:650},curves:curvesThrough(p1)});
+    track(t,{label:'BALL PATH 1',height:112,color:'#ff2bd6',material:'neon',width:26,dur:3.0,arches:[.15,.4,.65,.88],gravityRamp:true,minSpd:170,climbSpd:320,exit:{vx:-15,vy:640},curves:curvesThrough(p1)});
     /* BALL PATH 2 (higher): hook (upper-right) -> diamond right wall -> across the centre -> left inlane */
     const p2=[[409,148],[410,172],[432,200],[448,225],[446,258],[420,302],[393,340],[366,377],[322,427],[263,464],[182,496],[128,531],[96,572],[84,622],[73,672]];
-    track(t,{label:'BALL PATH 2',height:150,color:'#27e8ff',material:'neon',width:26,dur:3.0,arches:[.15,.4,.65,.88],exit:{vx:0,vy:650},curves:curvesThrough(p2)});
+    track(t,{label:'BALL PATH 2',height:150,color:'#27e8ff',material:'neon',width:26,dur:3.0,arches:[.15,.4,.65,.88],gravityRamp:true,minSpd:170,climbSpd:320,exit:{vx:15,vy:640},curves:curvesThrough(p2)});
+    t.structures.push(
+      {pts:[[99,424],[113,418],[113,554],[99,554]],h:28,col:'#220b45',trim:'#ff2bd6',label:'ARCADE L'},
+      {pts:[[457,418],[471,424],[471,554],[457,554]],h:28,col:'#220b45',trim:'#27e8ff',label:'ARCADE R'},
+      {pts:[[20,885],[175,955],[195,998],[20,998]],h:22,col:'#180838',trim:'#ff2bd6',label:'ARCADE'},
+      {pts:[[545,885],[390,955],[370,998],[545,998]],h:22,col:'#180838',trim:'#27e8ff',label:'FRENZY'}
+    );
     t.shotArrows=[
       {x:96,y:352,ang:-1.57,col:'#ff2bd6',label:'PATH 1',kind:'ramp'},
       {x:486,y:352,ang:-1.57,col:'#27e8ff',label:'PATH 2',kind:'ramp'},

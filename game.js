@@ -13,7 +13,7 @@
     multiball: false, jackpot: 0, jackpots: 0, saver: 0, tilted: false, extraBalls: 0, extraGiven: false,
     plungerPull: 0, particles: [], popups: [], msg: null, flash: 0, shake: { x: 0, y: 0, t: 0 },
     best: 0, ticker: '', timers: [], pendingSpawns: 0, nudgeE: 0, skill: 0, rampCombo: 0, rampTime: -99,
-    bonusInfo: null, credits: 0, replayIdx: 0, specialLit: false, bellT: 0, reels: null, wordLit: 0, magnaE: 4, magnaOn: false, time: 0, stormT: 20, boostT: 0, bankDone: {},
+    bonusInfo: null, credits: 0, replayIdx: 0, specialLit: false, bellT: 0, reels: null, wordLit: 0, magnaE: 4, magnaOn: false, time: 0, stormT: 20, boostT: 0, spinBoostT: 0, bankDone: {},
   };
   P.game = game;
   game.speed = 1.2;
@@ -70,7 +70,30 @@
     const s = game.table.plungerSeg;
     s.y1 = s.y2 = y; s.miny = s.maxy = y;
   }
-  function serveBall() {
+  function autoLaunchLane() {
+    const lb = laneBall();
+    if (!lb) return;
+    movePlunger(965);
+    lb.y = 954;
+    lb.vy = -(1650 + Math.random() * 250);
+    lb.lane = false;
+    A.play('launch');
+    if (game.state === 'ready') game.state = 'play';
+  }
+  function serveBall(auto) {
+    if (auto || game.multiball) {
+      if (game.world.balls.some((x) => !x.cap && x.x > 545 && x.y > 900)) {
+        game.pendingSpawns++;
+        later(0.25, () => { game.pendingSpawns = Math.max(0, game.pendingSpawns - 1); serveBall(true); });
+        return;
+      }
+      movePlunger(965);
+      const b = game.world.addBall(562.5, 954, 0, 0);
+      b.lane = true;
+      game.plungerPull = 0;
+      later(0.35, autoLaunchLane);
+      return;
+    }
     movePlunger(965);
     const b = game.world.addBall(562.5, 954, 0, 0);
     b.lane = true;
@@ -78,13 +101,23 @@
     if (!game.multiball) game.state = 'ready';
   }
   function resetBallState() {
-    game.saverGiven = false; game.magnaE = 4; game.magnaOn = false; game.mult = 1; game.bonus = 0; game.tilted = false; game.nudgeE = 0; game.boostT = 0; game.saver = 0;
+    game.saverGiven = false; game.magnaE = 4; game.magnaOn = false; game.mult = 1; game.bonus = 0; game.tilted = false; game.nudgeE = 0; game.boostT = 0; game.spinBoostT = 0; game.saver = 0;
     for (const rv of game.table.rollovers) { rv.lit = false; rv.flash = 0; }
     for (const s of game.table.segs) { s.lit = false; if (s.kind === 'drop') s.up = true; }
     for (const c of game.table.bumpers) { c.boost = 1; c.lit = false; }
+    for (const sp of game.table.spinners) { sp.lit = false; sp.flash = 0; }
+    for (const kb of game.table.kickbacks || []) { kb.armed = true; kb.cool = 0; kb.recoil = 0; kb.flash = 0; }
     game.specialLit = false;
     game.bankDone = {}; game.multiball = false; game.pendingSpawns = 0;
     for (const s of game.table.saucers) { s.ball = null; s.locked = false; }
+  }
+  function rearmKickbacks() {
+    let rearmed = false;
+    for (const kb of game.table.kickbacks || []) {
+      if (!kb.armed) { kb.armed = true; kb.flash = 1.0; rearmed = true; }
+    }
+    if (rearmed) A.play('rearm');
+    return rearmed;
   }
   function startGame(i) {
     A.init();
@@ -195,10 +228,11 @@
   let lastSpin = 0;
   function onEvent(type, o, b, v) {
     const tb = game.table, th = tb.theme;
+    const skyMul = ((b && b.floor === 1) || (o && o.floor === 1)) ? 2 : 1;
     switch (type) {
       case 'bumper': {
         const idx = tb.bumpers.indexOf(o);
-        add(tb.numbers ? (o.lit ? 1000 : 100) : o.boost > 1 ? 1000 : 500, o.x, o.y, th.lamp);
+        add((tb.numbers ? (o.lit ? 1000 : 100) : o.boost > 1 ? 1000 : 500) * skyMul, o.x, o.y, th.lamp);
         A.play(tb.numbers ? 'thump' : 'bumper', idx); burst(o.x, o.y, th.glow, 8, 260); game.bonus += 100;
         break;
       }
@@ -206,20 +240,21 @@
         add(2500, o.x, o.y, th.lamp); A.play('bumper', 5); burst(o.x, o.y, th.glow, 14, 320); game.bonus += 500; say(o.label || 'BASH TOY!', '+2,500', th.lamp, 36, 1.1);
         break;
       case 'sling':
-        add(100, null); A.play('sling'); burst(b.x, b.y, th.glow2, 6, 200);
+        add(100 * skyMul, null); A.play('sling'); burst(b.x, b.y, th.glow2, 6, 200);
         break;
       case 'stand': {
-        o.lit = true; add(1000, (o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2, th.lamp); A.play('stand'); game.bonus += 300;
+        o.lit = true; add(1000 * skyMul, (o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2, th.lamp); A.play('stand'); game.bonus += 300;
         const grp = tb.segs.filter((s) => s.kind === 'stand' && s.group === o.group);
         if (grp.every((s) => s.lit)) {
-          add(10000, 282, 450); say(lbl('stand'), '10,000  +5s BALL SAVE', th.lamp, 38); A.play('dropBank');
+          const rearmed = rearmKickbacks();
+          add(10000 * skyMul, 282, 450); say(lbl('stand'), '10,000  +5s BALL SAVE' + (rearmed ? ' · KICKBACK ARMED!' : ''), th.lamp, 38); A.play('dropBank');
           game.saver += 5; game.bonus += 3000; milestone();
           later(1.0, () => grp.forEach((s) => { s.lit = false; }));
         }
         break;
       }
       case 'drop': {
-        add(1000, (o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2, th.lamp); A.play('drop'); game.bonus += 500;
+        add(1000 * skyMul, (o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2, th.lamp); A.play('drop'); game.bonus += 500;
         burst((o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2, th.glow2, 8, 200);
         const grp = tb.segs.filter((s) => s.kind === 'drop' && s.group === o.group);
         if (grp.every((s) => !s.up)) {
@@ -227,7 +262,14 @@
           add(25000, 282, 450); A.play('dropBank'); game.bonus += 5000; milestone();
           game.boostT = 20; for (const c of tb.bumpers) c.boost = 1.25;
           for (const c of tb.bumpers) c.boostScore = true;
-          say(lbl('drop'), 'BUMPERS BOOSTED!', th.glow2, 40);
+          const rearmed = rearmKickbacks();
+          game.spinBoostT = 20; for (const sp of tb.spinners) sp.lit = true;
+          if (o.floor === 1 || o.group === 'sky') {
+            add(25000, 282, 320, '#00f2ff');
+            say('SKY JACKPOT! 50,000', (rearmed ? 'KICKBACK ARMED! · ' : '') + 'BUMPERS & SPINNERS LIT!', '#00f2ff', 42);
+          } else {
+            say(lbl('drop'), (rearmed ? 'KICKBACK ARMED! · ' : '') + (tb.spinners.length ? 'BUMPERS & SPINNERS LIT!' : 'BUMPERS BOOSTED!'), th.glow2, 38);
+          }
           const groups = tb.segs.filter((s) => s.kind === 'drop').map((s) => s.group).filter((g, i, a) => a.indexOf(g) === i);
           later(1.2, () => { game.world.resetDrops(o.group); });
           if (groups.length > 1 && groups.every((g) => game.bankDone[g])) {
@@ -236,13 +278,23 @@
         }
         break;
       }
-      case 'spin':
-        add(250, null); if (game.time - lastSpin > 0.05) { A.play('spin'); lastSpin = game.time; } game.bonus += 20;
+      case 'spin': {
+        const lit = !!o.lit;
+        add((lit ? 1000 : 250) * skyMul, null);
+        if (lit) burst((o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2, o.col || '#00f2ff', 3, 140);
+        if (game.time - lastSpin > 0.05) { A.play('spin'); lastSpin = game.time; }
+        game.bonus += lit ? 60 : 20;
+        break;
+      }
+      case 'kickback':
+        add(5000, o.x + 26, o.y - 24, o.col || '#4dff88'); A.play('kickback'); burst(o.x, o.y, o.col || '#4dff88', 20, 320);
+        game.shake = { x: 4, y: 6, t: 0.22, m: 6 }; game.flash = 0.22;
+        say('KICKBACK SAVE!', '+5,000 · BANK TO RE-ARM', o.col || '#4dff88', 42, 1.8); game.bonus += 1000;
         break;
       case 'rollover': {
         if (o.group === 'top' && tb.numbers) {
           if (!o.lit) {
-            o.lit = true; o.flash = 0.5; add(1000, o.x, o.y + 22, th.lamp); game.bonus += 1000;
+            o.lit = true; o.flash = 0.5; add(1000 * skyMul, o.x, o.y + 22, th.lamp); game.bonus += 1000;
             // numbers 1 & 3 light the top bumpers, 2 & 4 the bottom ones (like Central Park)
             const pair = o.idx % 2 === 0 ? [0, 1] : [2, 3];
             for (const k of pair) if (tb.bumpers[k]) tb.bumpers[k].lit = true;
@@ -253,10 +305,10 @@
               game.specialLit = true; if (game.mult < 5) game.mult++;
               say('SPECIAL IS LIT', 'SHOOT ANY HOLE', '#ff3b3b', 40, 2.2); A.play('mult'); milestone();
             }
-          } else add(100, null);
+          } else add(100 * skyMul, null);
         } else if (o.group === 'top') {
           if (!o.lit) {
-            o.lit = true; o.flash = 0.4; add(500, o.x, o.y + 22, th.lamp); A.play('rollover'); game.bonus += 200;
+            o.lit = true; o.flash = 0.4; add(500 * skyMul, o.x, o.y + 22, th.lamp); A.play('rollover'); game.bonus += 200;
             if (game.skill > 0) { game.skill = 0; add(25000, 282, 300); say('SKILL SHOT', '25,000', '#4dff88', 46); A.play('jackpot'); }
             const all = tb.rollovers.filter((r) => r.group === 'top');
             if (all.every((r) => r.lit)) {
@@ -265,13 +317,13 @@
               A.play('mult');
               later(0.5, () => all.forEach((r) => { r.lit = false; }));
             }
-          } else { A.play('rollover'); add(100, null); }
+          } else { A.play('rollover'); add(100 * skyMul, null); }
         } else if (o.group === 'mid') {
-          add(750, o.x, o.y - 14, th.lamp); o.flash = 0.5; A.play('rollover'); game.bonus += 200;
+          add(750 * skyMul, o.x, o.y - 14, th.lamp); o.flash = 0.5; A.play('rollover'); game.bonus += 200;
         } else if (o.group === 'in') {
-          add(500, o.x, o.y - 14, th.lamp); game.bonus += 500; o.flash = 0.5; A.play('rollover');
+          add(500 * skyMul, o.x, o.y - 14, th.lamp); game.bonus += 500; o.flash = 0.5; A.play('rollover');
         } else {
-          add(2000, o.x, o.y - 14, '#ff8a8a'); o.flash = 0.5; A.play('rollover');
+          add(2000 * skyMul, o.x, o.y - 14, '#ff8a8a'); o.flash = 0.5; A.play('rollover');
         }
         break;
       }
@@ -319,6 +371,21 @@
         A.play('mult'); milestone();
         break;
       }
+      case 'floorUp':
+        add(5000, b ? b.x : 282, b ? b.y - 20 : 280, '#00f2ff');
+        A.play('floorUp');
+        burst(b ? b.x : 282, b ? b.y : 280, '#00f2ff', 20, 300);
+        say('SKY DECK · LEVEL 2!', '2X POINTS · USE FLIPPERS!', '#00f2ff', 42, 2.0);
+        game.bonus += 1500;
+        break;
+      case 'floorDrop':
+        A.play('floorDrop');
+        if (b) burst(b.x, b.y, '#00e5ff', 10, 180);
+        break;
+      case 'floorLand':
+        A.play('floorLand');
+        if (b) burst(b.x, b.y, '#ffd24a', 8, 160);
+        break;
       case 'eject': A.play('eject'); break;
       case 'rubber': add(10, null); break;
       case 'passive': add(10, null); A.play('hit', v); break;
@@ -389,6 +456,7 @@
     if (game.skill > 0) game.skill -= dt;
     if (game.nudgeE > 0) game.nudgeE = Math.max(0, game.nudgeE - dt * 0.4);
     if (game.boostT > 0) { game.boostT -= dt; if (game.boostT <= 0) for (const c of tb.bumpers) c.boost = 1; }
+    if (game.spinBoostT > 0) { game.spinBoostT -= dt; if (game.spinBoostT <= 0) for (const sp of tb.spinners) sp.lit = false; }
     for (const rv of tb.rollovers) if (rv.flash > 0) rv.flash -= dt;
     // lightning storm on haunted table
     if (tb.storm && game.state === 'play') {
@@ -406,11 +474,20 @@
       if (sp > 250) { b.trail.push({ x: b.x, y: b.y }); if (b.trail.length > 9) b.trail.shift(); } else if (b.trail.length) b.trail.shift();
       // Stuck guard: measured by displacement, not speed, so a ball jittering in a wedge
       // (e.g. behind an upper flipper pivot) is also freed. A ball cradled on a held flipper is left alone.
-      const cradled = tb.flippers.some((f) => f.pressed && Math.hypot(b.x - f.x, b.y - f.y) < f.len + 22);
+      const cradled = tb.flippers.some((f) => (f.floor || 0) === (b.floor || 0) && f.pressed && Math.hypot(b.x - f.x, b.y - f.y) < f.len + 22);
       if (!b.lane && b.x < 548 && b.y < 840 && !cradled) {
         if (b.sx == null || Math.hypot(b.x - b.sx, b.y - b.sy) > 6) { b.sx = b.x; b.sy = b.y; b.still = 0; }
         b.still += dt;
-        if (b.still > 2) { b.vx += (b.x < 282 ? 1 : -1) * (180 + Math.random() * 200); b.vy -= 450; b.still = 0; b.sx = null; }
+        if (b.still > 2) {
+          if (b.floor === 1) {
+            b.vx += (282 - b.x) * 1.4 + (Math.random() - 0.5) * 120;
+            b.vy += (480 - b.y) * 1.2 - 120;
+          } else {
+            b.vx += (b.x < 282 ? 1 : -1) * (180 + Math.random() * 200);
+            b.vy -= 450;
+          }
+          b.still = 0; b.sx = null;
+        }
       } else { b.still = 0; b.sx = null; }
     }
     // magna-save
@@ -538,7 +615,7 @@
       const d = document.createElement('button'); d.className = 'card' + (i === menuSel ? ' sel' : ''); d.dataset.i = i;
       d.style.setProperty('--card-accent', ['#f4be52', '#2de2d5', '#00f2ff', '#b482ff', '#ff6a1a', '#e8b84a', '#38d6ff', '#ff2bd6'][i]);
       const hs = loadHS(T.id)[0] || 0;
-      d.innerHTML = '<span class="cardNumber">0' + (i + 1) + '<span>' + (T.styleTag || '3D EDITION') + '</span></span><div class="th"></div><b>' + T.name + '</b><span class="he">' + T.he + '</span><span class="stars" aria-label="רמת קושי ' + T.diff + ' מתוך 5">' + '●'.repeat(T.diff) + '<i>' + '●'.repeat(5 - T.diff) + '</i></span><small>' + T.desc + '</small><em>שיא: ' + hs.toLocaleString('en-US') + '</em><span class="playLabel">התחילו לשחק <span>↗</span></span>';
+      d.innerHTML = '<span class="cardNumber">' + String(i + 1).padStart(2, '0') + '<span>' + (T.styleTag || '3D EDITION') + '</span></span><div class="th"></div><b>' + T.name + '</b><span class="he">' + T.he + '</span><span class="stars" aria-label="רמת קושי ' + T.diff + ' מתוך 5">' + '●'.repeat(T.diff) + '<i>' + '●'.repeat(5 - T.diff) + '</i></span><small>' + T.desc + '</small><em>שיא: ' + hs.toLocaleString('en-US') + '</em><span class="playLabel">התחילו לשחק <span>↗</span></span>';
       d.querySelector('.th').appendChild(thumbs[i]);
       d.onclick = () => { menuSel = i; A.init(); A.play('menu'); startGame(i); };
       d.onmouseenter = () => { menuSel = i; markSel(); };

@@ -19,9 +19,8 @@
     /* ---------- cabinet shell (own version of base(): square top, castle walls, plunger lane with corner arc) ---------- */
     t.wall(20,1000,20,174);
     t.wall(580,1000,580,83);
-    t.wall(545,965,545,235);
-    t.wall(545,164,545,235,{oneWay:true,nx:-1,ny:0,vis:false});
-    t.wall(545,100,545,164);
+    t.wall(545,965,545,170);
+    t.wall(545,42,545,170,{oneWay:true,nx:-1,ny:0,vis:false});
     t.plungerSeg=t.wall(545,965,580,965,{vis:false});
     t.arc(535,83,45,-PI/2,0,14);                      // plunger exit corner: deflects the launched ball left into the Keep dome
     // invisible cabinet frame (everything above the castle lane walls is solid)
@@ -50,7 +49,7 @@
 
     /* ---------- ARMORY / KEEP DOME on the right: outer arch, finger post + divider, Keep block, Keep lane down the right ---------- */
     bz([[[575,150],[575,90],[650,58],[760,56]],[[760,56],[840,54],[890,60],[915,72]]]);
-    W(A(915,72),[535,38]);
+    W(A(915,72),[545,42]);
     {const c=A(683.5,182);t.arc(c[0],c[1],8.9,PI,2*PI,8);W(A(700,182),A(700,262));
      const d=A(683.5,262);t.arc(d[0],d[1],8.9,0,PI,8);W(A(667,262),A(667,182));}
     bz([[[700,176],[699,145],[708,125],[725,112]]],10);                                    // divider curve between ARMORY lane 1 and 2
@@ -67,16 +66,19 @@
     t.poly(chainL);t.poly(chainL.map(p=>[M(p[0]),p[1]]));
     t.bank(115,447,115,613,4,'sword',{back:8});
     t.bank(450,447,450,613,4,'magic',{back:-8});
-    t.wall(115,613,20,613);t.wall(450,613,545,613);
+    t.wall(20,585,115,613);t.wall(545,585,450,613);
     for(const side of [1,-1]){
       const m=side>0?(x=>x):M;
-      t.wall(m(62),655,m(62),778);t.post(m(62),655,3);
+      t.wall(m(62),655,m(62),778);t.passive(m(62),650,5);
       t.wall(m(62),778,m(195),876);
       t.sling([m(109),665],[m(101),761],[m(163),804]);
       t.rollover(m(38),742,'out',side>0?0:1,9);
       t.rollover(m(82),745,'in',side>0?0:1,9);
     }
     t.flipper(195,885,1,76);t.flipper(370,885,-1,76);
+    t.poly([[20,885],[175,955],[195,1000]],{e:0.25});
+    t.poly([[545,885],[390,955],[370,1000]],{e:0.25});
+    t.props.push({kind:'castle',x:292,y:82,r:28});
     t.status={mb:[{x:252,y:748},{x:282,y:748},{x:312,y:748}],mult:[{x:237,y:786},{x:267,y:786},{x:297,y:786},{x:327,y:786}],saver:{x:282,y:828}};
 
     /* ---------- upper playfield: 3 pop bumpers, lane-guide triangles, bonus multiplier inserts ---------- */
@@ -86,19 +88,19 @@
     t.rollover(...A(408,1000),14,'mid',0);t.rollover(...A(497,950),14,'mid',1);t.rollover(...A(590,998),14,'mid',2);
 
     /* ---------- UPPER KEEP RAMP: enters the left wing, sweeps right above the castle-lane mouths, comes down the right edge ---------- */
-    track(t,{label:'UPPER KEEP RAMP',height:112,color:'#e0b252',material:'wireform',width:30,dur:3.0,arches:[.16,.44,.72],exit:{vx:0,vy:560},
+    track(t,{label:'UPPER KEEP RAMP',height:112,color:'#e0b252',material:'wireform',width:30,dur:3.0,arches:[.16,.44,.72],exit:{vx:-40,vy:560},
       curves:cv([[[93,558],[65,503],[50,440],[125,408]],[[125,408],[230,375],[380,355],[520,345]],[[520,345],[640,325],[760,290],[860,315]],[[860,315],[920,335],[955,420],[945,515]]])});
 
     /* ---------- raised castle structures (render only; physics already walled above) ---------- */
-    struct([[2,58],[70,58],[70,120],[2,120]],46,'#2a2a44','#e8b84a','TOWER');
-    struct([[352,14],[406,14],[406,46],[352,46]],46,'#2a2a44','#e8b84a','TOWER');
     struct([[448,90],[552,90],[552,128],[448,128]],40,'#2a2a44','#c23a3a','CASTLE GATE');
-    struct([[594,14],[648,14],[648,56],[594,56]],46,'#2a2a44','#e8b84a','TOWER');
-    struct([[800,12],[850,12],[850,45],[800,45]],46,'#2a2a44','#e8b84a','KEEP TOWER');
-    struct([[175,278],[310,278],[310,364],[175,378]],26,'#3a2f55','#e8b84a','CASTLE GATE');
+    struct([[185,165],[310,165],[310,250],[185,250]],30,'#3a2f55','#e8b84a','CASTLE GATE');
     struct([[432,120],[462,120],[462,285],[441,285],[445,215]],22,'#3a2f55','#c23a3a','');
     struct([[552,150],[575,150],[575,292],[552,292]],22,'#3a2f55','#c23a3a','');
     struct([[780,262],[780,205],[800,165],[832,152],[865,165],[885,205],[885,262]],24,'#3a2f55','#e8b84a','KEEP');
+    t.structures.push(
+      {pts:[[20,885],[175,955],[195,998],[20,998]],h:22,col:'#2a2a44',trim:'#e8b84a',label:'DARK QUEST'},
+      {pts:[[545,885],[390,955],[370,998],[545,998]],h:22,col:'#2a2a44',trim:'#e8b84a',label:'KEEP APRON'}
+    );
 
     t.shotArrows=[
       {x:122,y:380,ang:-1.9,col:'#e8b84a',label:'KEEP RAMP',kind:'ramp'},

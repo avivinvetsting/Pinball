@@ -10,7 +10,7 @@
       Object.assign(this, def);
       this.segs = []; this.circles = []; this.flippers = []; this.rollovers = [];
       this.spinners = []; this.saucers = []; this.ramps = []; this.bumpers = [];
-      this.slings = []; this.movers = []; this.boosts = []; this.magnets = []; this.status = {};
+      this.slings = []; this.movers = []; this.boosts = []; this.magnets = []; this.kickbacks = []; this.upperDecks = []; this.status = {};
     }
     wall(x1, y1, x2, y2, o) {
       o = o || {};
@@ -19,7 +19,7 @@
         x1, y1, x2, y2, l, l2: l * l, ux: dx / l, uy: dy / l, nx: -dy / l, ny: dx / l,
         e: o.e != null ? o.e : 0.38, mu: o.mu != null ? o.mu : 0.05,
         kind: o.kind || 'wall', vis: o.vis !== false, group: o.group, up: true,
-        kick: o.kick || 0, oneWay: !!o.oneWay, flash: 0, cool: 0,
+        kick: o.kick || 0, oneWay: !!o.oneWay, flash: 0, cool: 0, floor: o.floor || 0,
         minx: Math.min(x1, x2), maxx: Math.max(x1, x2), miny: Math.min(y1, y2), maxy: Math.max(y1, y2),
       };
       if (o.nx != null) { s.nx = o.nx; s.ny = o.ny; }
@@ -36,17 +36,17 @@
     }
     post(x, y, r, o) {
       o = o || {};
-      const c = { x, y, r: r || 5, e: o.e != null ? o.e : 0.5, kind: 'post', vx: 0, vy: 0, flash: 0, cool: 0, kick: 0, vis: o.vis !== false };
+      const c = { x, y, r: r || 5, e: o.e != null ? o.e : 0.5, kind: 'post', vx: 0, vy: 0, flash: 0, cool: 0, kick: 0, vis: o.vis !== false, floor: o.floor || 0 };
       this.circles.push(c); return c;
     }
     bumper(x, y, r, o) {
       o = o || {};
-      const c = { x, y, r: (r || 22) * 1.22, e: 0.4, kind: 'bumper', lit: false, vx: 0, vy: 0, flash: 0, cool: 0, kick: o.kick || 600, boost: 1, vis: true };
+      const c = { x, y, r: (r || 22) * 1.22, e: 0.4, kind: 'bumper', lit: false, vx: 0, vy: 0, flash: 0, cool: 0, kick: o.kick || 600, boost: 1, vis: true, floor: o.floor || 0 };
       this.circles.push(c); this.bumpers.push(c); return c;
     }
     mover(cx, cy, ax, ay, sp, r, o) {
       o = o || {};
-      const c = { x: cx, y: cy, r: r || 15, e: 0.4, kind: 'mover', vx: 0, vy: 0, flash: 0, cool: 0, kick: o.kick || 520, boost: 1, vis: true,
+      const c = { x: cx, y: cy, r: r || 15, e: 0.4, kind: 'mover', vx: 0, vy: 0, flash: 0, cool: 0, kick: o.kick || 520, boost: 1, vis: true, floor: o.floor || 0,
         mv: { cx, cy, ax, ay, sp, ph: o.ph || 0, fy: o.fy || 1 } };
       this.circles.push(c); this.movers.push(c); return c;
     }
@@ -54,15 +54,17 @@
       o = o || {};
       const rest = o.rest != null ? o.rest : 0.52, up = o.up != null ? o.up : -0.5;
       const f = { x, y, side, len, r0: o.r0 || 9, r1: o.r1 || 5, rest, up, ang: rest, w: 0, wUp: o.wUp || 21, wDown: 9, e: 0.35, eHit: 0.72,
-        key: side > 0 ? 'L' : 'R', pressed: false, mini: !!o.mini };
+        key: side > 0 ? 'L' : 'R', pressed: false, mini: !!o.mini, floor: o.floor || 0 };
       this.flippers.push(f); return f;
     }
-    sling(p1, p2, p3) {
-      this.wall(p1[0], p1[1], p2[0], p2[1], { e: 0.3 });
-      this.wall(p2[0], p2[1], p3[0], p3[1], { e: 0.3 });
-      const k = this.wall(p1[0], p1[1], p3[0], p3[1], { kind: 'sling', kick: 700, e: 0.2, vis: false });
-      for (const p of [p1, p2, p3]) this.post(p[0], p[1], 3, { vis: false });
-      this.slings.push({ p: [p1, p2, p3], seg: k });
+    sling(p1, p2, p3, o) {
+      o = o || {};
+      const fl = o.floor || 0;
+      this.wall(p1[0], p1[1], p2[0], p2[1], { e: 0.3, floor: fl });
+      this.wall(p2[0], p2[1], p3[0], p3[1], { e: 0.3, floor: fl });
+      const k = this.wall(p1[0], p1[1], p3[0], p3[1], { kind: 'sling', kick: 700, e: 0.2, vis: false, floor: fl });
+      for (const p of [p1, p2, p3]) this.post(p[0], p[1], 3, { vis: false, floor: fl });
+      this.slings.push({ p: [p1, p2, p3], seg: k, floor: fl });
     }
     dropBank(side, y0, n, group, o) {
       o = o || {};
@@ -97,25 +99,28 @@
         this.spinner(545 - w, ys, 545, ys);
       }
     }
-    spinner(x1, y1, x2, y2) {
+    spinner(x1, y1, x2, y2, o) {
       const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
-      this.spinners.push({ x1, y1, x2, y2, len: l, ux: dx / l, uy: dy / l, nx: -dy / l, ny: dx / l, angle: 0, omega: 0, acc: 0 });
+      const sp = { x1, y1, x2, y2, len: l, ux: dx / l, uy: dy / l, nx: -dy / l, ny: dx / l, angle: 0, omega: 0, acc: 0, lit: !!(o && o.lit), flash: 0, col: (o && o.col) || null, floor: (o && o.floor) || 0 };
+      this.spinners.push(sp);
+      return sp;
     }
-    rollover(x, y, group, idx, r) {
-      const rv = { x, y, r: r || 11, group, idx, lit: false, in: new Set(), flash: 0 };
+    rollover(x, y, group, idx, r, o) {
+      const rv = { x, y, r: r || 11, group, idx, lit: false, in: new Set(), flash: 0, floor: (o && o.floor) || 0 };
       this.rollovers.push(rv); return rv;
     }
     saucer(x, y, o) {
-      const s = Object.assign({ x, y, r: 13, hold: 1.0, ejectAng: -PI / 2, ejectSpeed: 950, spread: 0.12, ball: null, timer: 0, cool: 0, kind: 'saucer', pull: 0, force: 0, locked: false }, o || {});
+      const s = Object.assign({ x, y, r: 13, hold: 1.0, ejectAng: -PI / 2, ejectSpeed: 950, spread: 0.12, ball: null, timer: 0, cool: 0, kind: 'saucer', pull: 0, force: 0, locked: false, floor: 0 }, o || {});
       this.saucers.push(s); return s;
     }
     passive(x, y, r) {
       const c = this.post(x, y, r || 13, { e: 0.72 }); c.passive = true; return c;
     }
-    rubberTri(p1, p2, p3, col, label) {
-      for (const [a, b] of [[p1, p2], [p2, p3], [p3, p1]]) this.wall(a[0], a[1], b[0], b[1], { kind: 'rubber', e: 0.78, mu: 0.02, vis: false });
-      for (const p of [p1, p2, p3]) this.post(p[0], p[1], 4, { e: 0.6 });
-      (this.rubbers = this.rubbers || []).push({ p: [p1, p2, p3], col, label });
+    rubberTri(p1, p2, p3, col, label, o) {
+      const fl = (o && o.floor) || 0;
+      for (const [a, b] of [[p1, p2], [p2, p3], [p3, p1]]) this.wall(a[0], a[1], b[0], b[1], { kind: 'rubber', e: 0.78, mu: 0.02, vis: false, floor: fl });
+      for (const p of [p1, p2, p3]) this.post(p[0], p[1], 4, { e: 0.6, floor: fl });
+      (this.rubbers = this.rubbers || []).push({ p: [p1, p2, p3], col, label, floor: fl });
     }
     /* Sample a chain of cubic beziers [[p0,c1,c2,p3],...] into points. */
     bez(curves, n) {
@@ -149,23 +154,29 @@
        along the segment normal (-dy,dx)/l so a dropped target never opens a hole into a pocket. */
     bank(x1, y1, x2, y2, n, group, o) {
       o = o || {};
+      const fl = o.floor || 0;
       const dx = (x2 - x1) / n, dy = (y2 - y1) / n, gap = 0.08, out = [];
       for (let i = 0; i < n; i++) {
-        const s = this.wall(x1 + dx * (i + gap), y1 + dy * (i + gap), x1 + dx * (i + 1 - gap), y1 + dy * (i + 1 - gap), { kind: 'drop', group, e: 0.2, vis: false });
+        const s = this.wall(x1 + dx * (i + gap), y1 + dy * (i + gap), x1 + dx * (i + 1 - gap), y1 + dy * (i + 1 - gap), { kind: 'drop', group, e: 0.2, vis: false, floor: fl });
         s.lbl = i; out.push(s);
       }
       if (o.back) {
         const l = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / l * o.back, ny = (x2 - x1) / l * o.back;
-        this.wall(x1 + nx, y1 + ny, x2 + nx, y2 + ny, { e: 0.3 });
-        this.wall(x1, y1, x1 + nx, y1 + ny, { e: 0.3 }); this.wall(x2, y2, x2 + nx, y2 + ny, { e: 0.3 });
+        this.wall(x1 + nx, y1 + ny, x2 + nx, y2 + ny, { e: 0.3, floor: fl });
+        this.wall(x1, y1, x1 + nx, y1 + ny, { e: 0.3, floor: fl }); this.wall(x2, y2, x2 + nx, y2 + ny, { e: 0.3, floor: fl });
       }
       return out;
     }
-    boost(x, y, w, h, dir, acc, max) {
-      this.boosts.push({ x, y, w, h, dx: dir[0], dy: dir[1], acc, max, flash: 0, in: new Set() });
+    boost(x, y, w, h, dir, acc, max, o) {
+      this.boosts.push({ x, y, w, h, dx: dir[0], dy: dir[1], acc, max, flash: 0, in: new Set(), floor: (o && o.floor) || 0 });
     }
-    magnet(x, y, r, force, period, onTime, phase) {
-      this.magnets.push({ x, y, r, force, period, onTime, phase: phase || 0, on: false });
+    kickback(x, y, o) {
+      const kb = Object.assign({ x, y, w: 34, h: 48, vx: 0, vy: -1450, armed: true, flash: 0, recoil: 0, cool: 0, col: '#4dff88', label: 'KICKBACK', floor: 0 }, o || {});
+      this.kickbacks.push(kb);
+      return kb;
+    }
+    magnet(x, y, r, force, period, onTime, phase, o) {
+      this.magnets.push({ x, y, r, force, period, onTime, phase: phase || 0, on: false, floor: (o && o.floor) || 0 });
     }
     kicker(x, y, ang, speed) {
       return this.saucer(x, y, { r: 11, hold: 0.3, ejectAng: ang, ejectSpeed: speed, spread: 0.05, kicker: true });
@@ -191,6 +202,7 @@
       const rp = {
         kind: 'ramp', lift: !!o.lift, x: p0[0], y: p0[1], r: o.r || 20, dx: (c1[0] - p0[0]) / dl, dy: (c1[1] - p0[1]) / dl,
         minSpd: o.minSpd != null ? o.minSpd : 380, pts, cum, len, dur: o.dur || 1.05, exit: o.exit || { vx: 0, vy: 250 }, cool: 0, flash: 0,
+        floor: o.floor || 0, toFloor: o.toFloor || 0,
         at(t) {
           const d = Math.max(0, Math.min(1, t)) * len;
           let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
@@ -199,6 +211,11 @@
         },
       };
       this.ramps.push(rp); return rp;
+    }
+    upperDeck(def) {
+      const dk = Object.assign({ floor: 1, h: 76, pts: [], col: '#00e5ff', dropY: 540, dropHoles: [], label: 'SKY DECK' }, def || {});
+      this.upperDecks.push(dk);
+      return dk;
     }
   }
 

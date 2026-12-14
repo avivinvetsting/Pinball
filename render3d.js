@@ -80,9 +80,15 @@
     x.strokeStyle=st==='reactor'||st==='lava'?th.plastic2:th.cab2;x.lineWidth=4;x.beginPath();x.arc(0,0,66,0,Math.PI*2);x.stroke();
     x.fillStyle=st==='reactor'||st==='clock'||st==='lava'?'#fff6df':th.cab2;
     x.textAlign='center';x.textBaseline='middle';x.font='bold 46px Georgia';
-    x.fillText(({neon:'100',pirate:'✦',space:'ION',haunted:'XII',volcano:'HOT',quest:'⚔',spy:'007',frenzy:'80s'})[tb.id]||'100',0,0);
+    const capLabels={neon:'100',pirate:'✦',space:'ION',haunted:'XII',volcano:'HOT',quest:'⚔',spy:'007',frenzy:'80s',bionic:'78',classicblue:'10X',skydeck:'2X'};
+    x.fillText(capLabels[tb.id]||capLabels[tb.artId]||'100',0,0);
     if(st==='clock'||tb.id==='haunted'){x.strokeStyle='#65ff90';x.lineWidth=5;x.beginPath();x.moveTo(0,-42);x.lineTo(0,5);x.lineTo(29,25);x.stroke();}
     return c;
+  }
+  function floorY(tb, o) {
+    if (!o || !o.floor) return 0;
+    const dk = (tb && tb.upperDecks || []).find((d) => d.floor === o.floor);
+    return dk ? (dk.h || 76) : ((tb && tb.upperDecks && tb.upperDecks[0] && tb.upperDecks[0].h) || 76);
   }
   function arrowInsertTex(col, text) {
     const c = document.createElement('canvas'); c.width = 160; c.height = 190;
@@ -201,6 +207,34 @@
         for(const a of [0,Math.PI*.66,Math.PI*1.33])cylinder(3,24,materials.chrome,x+Math.cos(a)*28,12,z+Math.sin(a)*28);
         glow(x,z,3,'#00f2ff',85,.75);
         dynamics.push({type:'propReactor',mesh:ring1,ring2,core,material:m});
+      }else if(p.kind==='jet'){
+        const s=(p.r||36)/36, g=new T.Group(); g.position.set(x,p.h||34,z); g.scale.set(s,s,s); root.add(g);
+        const redWing=mat('#d92438',.55,.22,{emissive:'#550912',emissiveIntensity:.25});
+        const silver=mat('#d8e2ee',.92,.14), goldTrim=mat('#f2c14e',.85,.18);
+        const canopy=new T.MeshPhysicalMaterial({color:'#38d6ff',roughness:.1,metalness:.2,clearcoat:1,emissive:'#0a5878',emissiveIntensity:.6,transparent:true,opacity:.88});
+        const burner=mat('#ff8a1f',.2,.2,{emissive:'#ff6a00',emissiveIntensity:1.8});
+        // Swept delta wing
+        const ws=new T.Shape(); ws.moveTo(0,-34); ws.lineTo(34,18); ws.lineTo(10,14); ws.lineTo(0,22); ws.lineTo(-10,14); ws.lineTo(-34,18); ws.closePath();
+        const wing=mesh(new T.ExtrudeGeometry(ws,{depth:2.4,bevelEnabled:true,bevelSize:.8,bevelThickness:.6,bevelSegments:1}),redWing,0,0,0,g);
+        wing.rotation.x=Math.PI/2;
+        for(const sx of [-1,1]) box(2.5,2.5,32,goldTrim,sx*15,1.2,6,g).rotation.y=sx*-.42;
+        // Supersonic fuselage + nose cone + cockpit + twin tail fins + afterburner
+        const body=cylinder(5.5,48,silver,0,2.5,0,g); body.rotation.x=Math.PI/2;
+        const nose=mesh(new T.ConeGeometry(5.5,20,16),redWing,0,2.5,-34,g); nose.rotation.x=-Math.PI/2;
+        const cock=mesh(new T.SphereGeometry(4.2,14,10),canopy,0,6.5,-10,g); cock.scale.set(.85,.7,2.1);
+        for(const sx of [-1,1]){const fin=box(2,13,14,silver,sx*6.5,8,16,g);fin.rotation.z=sx*.28;}
+        const nozzle=mesh(new T.ConeGeometry(5,9,16,1,true),materials.dark,0,2.5,26,g); nozzle.rotation.x=Math.PI/2;
+        const flame=mesh(new T.ConeGeometry(3.8,14,12),burner,0,2.5,33,g); flame.rotation.x=Math.PI/2;
+        const jHalo=glow(x,z+28,12,'#ff7a1a',52,.55);
+        dynamics.push({type:'propJet',mesh:g,baseY:p.h||34,baseRot:p.ang||0,material:burner,halo:jHalo});
+      }else if(p.kind==='prism'){
+        const r=p.r||24, g=new T.Group(); g.position.set(x,p.h||36,z); root.add(g);
+        const crystalMat=new T.MeshPhysicalMaterial({color:'#1b88ff',emissive:'#00d4ff',emissiveIntensity:.95,roughness:.08,metalness:.15,clearcoat:1,transparent:true,opacity:.88,flatShading:true});
+        const crystal=mesh(new T.OctahedronGeometry(r,0),crystalMat,0,0,0,g); crystal.scale.set(.82,1.3,.82);
+        const ring=torus(r*1.35,2.4,materials.chrome,0,0,0,g);
+        const outer=torus(r*1.58,1.8,materials.gold,0,-20,0,g); outer.castShadow=false;
+        const pHalo=glow(x,z,3,'#00d4ff',r*3.8,.65);
+        dynamics.push({type:'propPrism',mesh:crystal,ring2:ring,baseY:p.h||36,material:crystalMat,halo:pHalo});
       }
     }
     // Custom 3D architectural walls, VIP balconies, hexagonal cyber wings & gothic buttresses
@@ -275,7 +309,8 @@
     }
     // 3D Moving Bash Toys (Patrolling Jazz Spotlight, Writhing Kraken Tentacle, Glowing Phantom Ghost)
     for (const mv of tb.movers || []) {
-      const g = new T.Group(); g.position.set(mv.x - 300, 2, mv.y - 500); root.add(g);
+      const y0 = floorY(tb, mv);
+      const g = new T.Group(); g.position.set(mv.x - 300, 2 + y0, mv.y - 500); root.add(g);
       const col = tb.id === 'pirate' ? '#35e8dc' : tb.id === 'haunted' ? '#65ff90' : tb.id === 'spy' ? '#38d6ff' : tb.id === 'quest' ? '#ff5a3a' : '#ffd24a';
       const glowMat = mat(col, .3, .2, { emissive: col, emissiveIntensity: 1.1 });
       if (mv.style === 'tentacle' || tb.id === 'pirate') {
@@ -305,27 +340,46 @@
         cylinder(mv.r * .75, 18, glowMat, 0, 14, 0, g);
         torus(mv.r, 2.5, materials.chrome, 0, 10, 0, g);
       }
-      const mHalo = glow(mv.x - 300, mv.y - 500, 1.8, col, mv.r * 3.8, .65);
-      dynamics.push({ type: 'mover', ref: mv, mesh: g, halo: mHalo, material: glowMat });
+      const mHalo = glow(mv.x - 300, mv.y - 500, 1.8 + y0, col, mv.r * 3.8, .65);
+      dynamics.push({ type: 'mover', ref: mv, mesh: g, halo: mHalo, material: glowMat, baseY: y0 });
     }
     // 3D Gravity Magnets & Hyper-Booster Pads
     for (const mg of tb.magnets || []) {
-      const mx = mg.x - 300, mz = mg.y - 500;
-      const mgGroup = new T.Group(); mgGroup.position.set(mx, 1.6, mz); root.add(mgGroup);
+      const mx = mg.x - 300, mz = mg.y - 500, y0 = floorY(tb, mg);
+      const mgGroup = new T.Group(); mgGroup.position.set(mx, 1.6 + y0, mz); root.add(mgGroup);
       const mgMat = mat('#ff2a9d', .3, .2, { emissive: '#ff2a9d', emissiveIntensity: .6 });
       for (const rr of [18, 34, 52]) { const tr = torus(rr, 1.8, mgMat, 0, 0, 0, mgGroup); tr.castShadow = false; }
-      const mgHalo = glow(mx, mz, 1.4, '#ff2a9d', mg.r * 1.8, .35);
+      const mgHalo = glow(mx, mz, 1.4 + y0, '#ff2a9d', mg.r * 1.8, .35);
       dynamics.push({ type: 'magnet', ref: mg, mesh: mgGroup, halo: mgHalo, material: mgMat });
     }
     for (const bs of tb.boosts || []) {
-      const bx = bs.x + bs.w / 2 - 300, bz = bs.y + bs.h / 2 - 500;
+      const bx = bs.x + bs.w / 2 - 300, bz = bs.y + bs.h / 2 - 500, y0 = floorY(tb, bs);
       const bCol = tb.id === 'volcano' ? '#ff6a1a' : '#00f2ff';
       const tex = texture(arrowInsertTex(bCol, 'BOOST'));
       const bMat = new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: .85, depthWrite: false, toneMapped: false });
-      const bm = mesh(new T.PlaneGeometry(bs.w, bs.h), bMat, bx, 1.7, bz);
+      const bm = mesh(new T.PlaneGeometry(bs.w, bs.h), bMat, bx, 1.7 + y0, bz);
       bm.rotation.x = -Math.PI / 2; bm.castShadow = bm.receiveShadow = false;
-      const bHalo = glow(bx, bz, 1.3, bCol, bs.w * 2.1, .5);
+      const bHalo = glow(bx, bz, 1.3 + y0, bCol, bs.w * 2.1, .5);
       dynamics.push({ type: 'boost', ref: bs, mesh: bm, halo: bHalo });
+    }
+    for (const kb of tb.kickbacks || []) {
+      const kx = kb.x - 300, kz = kb.y - 500, y0 = floorY(tb, kb);
+      const kCol = kb.col || '#4dff88';
+      const tex = texture(arrowInsertTex(kCol, kb.label || 'KICKBACK'));
+      const insertMat = new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: .9, depthWrite: false, toneMapped: false });
+      const insert = mesh(new T.PlaneGeometry(kb.w * 0.95, kb.h * 0.95), insertMat, kx, 1.8 + y0, kz - 6);
+      insert.rotation.x = -Math.PI / 2; insert.castShadow = insert.receiveShadow = false;
+      const ledMat = mat(kCol, .2, .2, { emissive: kCol, emissiveIntensity: 1.4 });
+      const led = cylinder(7.5, 1.8, ledMat, kx, 1.6 + y0, kz + 14); led.castShadow = false;
+      const kHalo = glow(kx, kz, 1.5 + y0, kCol, Math.max(kb.w, kb.h) * 1.9, .65);
+      const springGroup = new T.Group(), baseZ = kz + kb.h * 0.55;
+      springGroup.position.set(kx, 8 + y0, baseZ); root.add(springGroup);
+      const springCurve = new T.CatmullRomCurve3(Array.from({ length: 73 }, (_, i) => new T.Vector3(Math.cos(i / 72 * Math.PI * 12) * 5.5, Math.sin(i / 72 * Math.PI * 12) * 3.5, (i / 72) * 20)));
+      const springMesh = mesh(new T.TubeGeometry(springCurve, 72, 1.1, 5, false), materials.chrome, 0, 0, 0, springGroup);
+      box(18, 7, 5, materials.chrome, 0, 1, -2, springGroup);
+      const tipMat = mat(kCol, .3, .25, { emissive: kCol, emissiveIntensity: .6 });
+      box(18, 4, 3, tipMat, 0, 2, -5, springGroup);
+      dynamics.push({ type: 'kickback', ref: kb, col: kCol, mesh: insert, halo: kHalo, material: ledMat, springGroup, springMesh, tipMat, baseZ, baseY: 8 + y0 });
     }
   }
   function disposeScene() {
@@ -374,11 +428,16 @@
     quest: { wood: '#241a38', rail: '#c9a35a', railMetal: .9, railRough: .24, dark: '#0f0a1a', light: '#e8b84a' },
     spy: { wood: '#0c1a2c', rail: '#a8c8e6', railMetal: .95, railRough: .12, dark: '#050c16', light: '#38d6ff' },
     frenzy: { wood: '#2a0f4a', rail: '#9ad7ff', railMetal: .95, railRough: .10, dark: '#10051f', light: '#ff2bd6' },
+    bally: { wood: '#6e0d1e', rail: '#e8eff7', railMetal: .97, railRough: .09, dark: '#24060c', light: '#ffcf5a' },
+    cobalt: { wood: '#0b2248', rail: '#b4d6ea', railMetal: .93, railRough: .18, dark: '#061126', light: '#38d6ff' },
   };
   function build(tb) {
     disposeScene(); table = tb; scene = new T.Scene(); scene.environment = environment.texture; root = new T.Group(); scene.add(root);
     const original = P.Render.theme(tb);
-    const cab = CABINET_STYLES[tb.id] || CABINET_STYLES.neon;
+    const artKey = tb.artId || tb.id;
+    const deckH = (tb.upperDecks && tb.upperDecks[0] && tb.upperDecks[0].h) || 76;
+    const fy = (o) => floorY(tb, o);
+    const cab = (tb.cabinetStyle === 'bally' || tb.cabinetStyle === 'cobalt' ? CABINET_STYLES[tb.cabinetStyle] : CABINET_STYLES[artKey]) || CABINET_STYLES[tb.cabinetStyle] || CABINET_STYLES.neon;
     const ink = cab.wood || original.cab2, accent = original.plastic, gold = original.plastic2;
     materials = {
       chrome: mat(cab.rail, cab.railMetal, cab.railRough),
@@ -403,57 +462,120 @@
     const bulbMat = new T.MeshStandardMaterial({color:'#fff3cc',emissive:cab.light,emissiveIntensity:2.1,roughness:.2});
     for(const x of [-282,282]) for(let z=-370;z<460;z+=115) { cylinder(5,7,materials.chrome,x,5,z); const bulb=mesh(new T.SphereGeometry(4,12,8),bulbMat,x,10,z); bulb.castShadow=false; glow(x,z,2,cab.light,48,.75); }
     box(636, 24, 34, materials.chrome, 0, 10, 527); box(600, 9, 12, materials.gold, 0, -15, 545);
+    // Elevated translucent sapphire glass Upper Playfield Decks (Floor 1+)
+    for (const dk of tb.upperDecks || []) {
+      const dh = dk.h || 76;
+      if (dk.pts && dk.pts.length >= 3) {
+        const shape = new T.Shape();
+        dk.pts.forEach((p, i) => i ? shape.lineTo(p[0] - 300, -(p[1] - 500)) : shape.moveTo(p[0] - 300, -(p[1] - 500)));
+        shape.closePath();
+        const deckMat = new T.MeshPhysicalMaterial({
+          color: dk.col || '#00d4ff',
+          emissive: dk.col || '#00aaff',
+          emissiveIntensity: 0.14,
+          roughness: 0.08,
+          metalness: 0.1,
+          clearcoat: 1,
+          transparent: true,
+          opacity: 0.24,
+          depthWrite: false,
+        });
+        const deckMesh = mesh(new T.ExtrudeGeometry(shape, { depth: 3, bevelEnabled: false }), deckMat, 0, dh - 2, 0);
+        deckMesh.rotation.x = -Math.PI / 2;
+        deckMesh.castShadow = false;
+        const railMat = mat(dk.col || '#00e5ff', .35, .16, { emissive: dk.col || '#00e5ff', emissiveIntensity: 1.4 });
+        for (let i = 0; i < dk.pts.length; i++) {
+          const a = dk.pts[i], b = dk.pts[(i + 1) % dk.pts.length];
+          const rMesh = rail([a[0] - 300, dh + 2, a[1] - 500], [b[0] - 300, dh + 2, b[1] - 500], 2.1, railMat);
+          rMesh.castShadow = false;
+        }
+        let pillars = dk.pillars;
+        if (!pillars && dk.pts.length >= 4) {
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          for (const p of dk.pts) { if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1]; }
+          const chosen = [];
+          for (const [cx, cy] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) {
+            let best = dk.pts[0], bd = Infinity;
+            for (const p of dk.pts) {
+              const d = Math.hypot(p[0] - cx, p[1] - cy);
+              if (d < bd && !chosen.includes(p)) { bd = d; best = p; }
+            }
+            chosen.push(best);
+          }
+          pillars = chosen;
+        }
+        for (const p of pillars || []) {
+          cylinder(3.2, dh, materials.chrome, p[0] - 300, dh / 2, p[1] - 500);
+          cylinder(6.5, 2.5, materials.gold, p[0] - 300, 1.5, p[1] - 500);
+        }
+        const cx = dk.pts.reduce((s, p) => s + p[0], 0) / dk.pts.length;
+        const maxY = dk.pts.reduce((m, p) => Math.max(m, p[1]), -Infinity);
+        const signY = Math.min(maxY - 90, (dk.dropY || maxY) - 85);
+        const signTex = texture(label((dk.label || 'SKY DECK') + ' · 2X', 150, 26, 'rgba(6,16,38,0.78)', '#00f2ff', 13));
+        const signMat = new T.MeshBasicMaterial({ map: signTex, transparent: true, opacity: 0.78, depthWrite: false, toneMapped: false });
+        const signM = mesh(new T.PlaneGeometry(132, 22), signMat, cx - 300, dh + 0.5, signY - 500);
+        signM.rotation.x = -Math.PI / 2; signM.castShadow = signM.receiveShadow = false;
+      }
+    }
     for (const s of tb.segs) {
       if (s === tb.plungerSeg) continue;
+      const y0 = fy(s);
       if (s.kind === 'drop' || s.kind === 'stand') {
-        const m = box(s.l + 2, 24, 8, mat(accent, .2, .3, { emissive: accent, emissiveIntensity: .05 }), (s.x1 + s.x2) / 2 - 300, 13, (s.y1 + s.y2) / 2 - 500); m.rotation.y = -Math.atan2(s.y2 - s.y1, s.x2 - s.x1);
-        dynamics.push({ type: 'target', ref: s, mesh: m }); continue;
+        const m = box(s.l + 2, 24, 8, mat(accent, .2, .3, { emissive: accent, emissiveIntensity: .05 }), (s.x1 + s.x2) / 2 - 300, 13 + y0, (s.y1 + s.y2) / 2 - 500); m.rotation.y = -Math.atan2(s.y2 - s.y1, s.x2 - s.x1);
+        dynamics.push({ type: 'target', ref: s, mesh: m, baseY: 13 + y0 }); continue;
       }
       if (!s.vis && s.kind !== 'rubber') continue;
-      const a = [s.x1 - 300, 11, s.y1 - 500], b = [s.x2 - 300, 11, s.y2 - 500];
+      const a = [s.x1 - 300, 11 + y0, s.y1 - 500], b = [s.x2 - 300, 11 + y0, s.y2 - 500];
       rail(a, b, s.kind === 'rubber' ? 4 : 3, s.kind === 'rubber' ? materials.rubber : materials.chrome);
-      if (s.vis) { a[1] = b[1] = 4; rail(a, b, 2, materials.chrome); }
+      if (s.vis) { a[1] = b[1] = 4 + y0; rail(a, b, 2, materials.chrome); }
     }
     for (const c of tb.circles) {
-      const x = c.x - 300, z = c.y - 500;
+      const x = c.x - 300, z = c.y - 500, y0 = fy(c);
       if (c.kind === 'bumper') {
-        cylinder(c.r + 3, 4, materials.chrome, x, 3, z); cylinder(c.r * .68, 19, materials.rubber, x, 13, z); torus(c.r - 2, 3.5, materials.gold, x, 8, z);
+        cylinder(c.r + 3, 4, materials.chrome, x, 3 + y0, z); cylinder(c.r * .68, 19, materials.rubber, x, 13 + y0, z); torus(c.r - 2, 3.5, materials.gold, x, 8 + y0, z);
         const lit = new T.MeshPhysicalMaterial({color:accent,roughness:.18,clearcoat:1,clearcoatRoughness:.1,emissive:accent,emissiveIntensity:.25});
-        cylinder(c.r, 8, lit, x, 29, z); torus(c.r - 1, 2.2, materials.chrome, x, 34, z);
-        cylinder(c.r * .89, 3, materials.rubber, x, 35, z);
-        const printed=mesh(new T.CircleGeometry(c.r*.89,40),mat('#ffffff',0,.32,{map:texture(capArt(tb,original))}),x,37,z);printed.rotation.x=-Math.PI/2;printed.castShadow=false;
+        cylinder(c.r, 8, lit, x, 29 + y0, z); torus(c.r - 1, 2.2, materials.chrome, x, 34 + y0, z);
+        cylinder(c.r * .89, 3, materials.rubber, x, 35 + y0, z);
+        const printed=mesh(new T.CircleGeometry(c.r*.89,40),mat('#ffffff',0,.32,{map:texture(capArt(tb,original))}),x,37+y0,z);printed.rotation.x=-Math.PI/2;printed.castShadow=false;
         dynamics.push({ type: 'bumper', ref: c, material: lit });
-        const halo=glow(x,z,1.7,accent,c.r*3.6,.55); dynamics.push({type:'halo',ref:c,mesh:halo});
-      } else if (c.vis !== false) { cylinder(c.r, 13, materials.rubber, x, 8, z); torus(c.r, 2, materials.rubber, x, 7, z); cylinder(c.r * .6, 5, materials.accent, x, 17, z); cylinder(2, 1, materials.chrome, x, 20, z); }
+        const halo=glow(x,z,1.7+y0,accent,c.r*3.6,.55); dynamics.push({type:'halo',ref:c,mesh:halo});
+      } else if (c.vis !== false) { cylinder(c.r, 13, materials.rubber, x, 8 + y0, z); torus(c.r, 2, materials.rubber, x, 7 + y0, z); cylinder(c.r * .6, 5, materials.accent, x, 17 + y0, z); cylinder(2, 1, materials.chrome, x, 20 + y0, z); }
     }
     for (const [slIndex,sl] of [...tb.slings, ...(tb.rubbers || [])].entries()) {
+      const y0 = fy(sl);
       const shape = new T.Shape(); sl.p.forEach((p, i) => i ? shape.lineTo(p[0] - 300, -(p[1] - 500)) : shape.moveTo(p[0] - 300, -(p[1] - 500))); shape.closePath();
-      const m = mesh(new T.ExtrudeGeometry(shape, { depth: 6, bevelEnabled: true, bevelSize: 2, bevelThickness: 1, bevelSegments: 2 }), mat(accent, .25, .22)); m.rotation.x = -Math.PI / 2; m.position.y = 18;
-      if(P.Art&&P.Art[tb.id]){
-        const c=document.createElement('canvas');c.width=256;c.height=384;const cx=c.getContext('2d'),im=P.Art[tb.id];
+      const m = mesh(new T.ExtrudeGeometry(shape, { depth: 6, bevelEnabled: true, bevelSize: 2, bevelThickness: 1, bevelSegments: 2 }), mat(accent, .25, .22)); m.rotation.x = -Math.PI / 2; m.position.y = 18 + y0;
+      if(P.Art&&P.Art[artKey]){
+        const c=document.createElement('canvas');c.width=256;c.height=384;const cx=c.getContext('2d'),im=P.Art[artKey];
         const sourceX=slIndex%2?im.width*.68:0;cx.drawImage(im,sourceX,im.height*.42,im.width*.32,im.height*.44,0,0,256,384);
         cx.strokeStyle=gold;cx.lineWidth=10;cx.strokeRect(8,8,240,368);
         const geo=new T.ShapeGeometry(shape);geo.computeBoundingBox();const b=geo.boundingBox,pos=geo.attributes.position,uv=geo.attributes.uv;
         for(let i=0;i<pos.count;i++)uv.setXY(i,(pos.getX(i)-b.min.x)/(b.max.x-b.min.x),(pos.getY(i)-b.min.y)/(b.max.y-b.min.y));uv.needsUpdate=true;
-        const top=mesh(geo,new T.MeshPhysicalMaterial({map:texture(c),roughness:.28,clearcoat:1,clearcoatRoughness:.12}),0,25.1,0);top.rotation.x=-Math.PI/2;top.castShadow=false;
+        const top=mesh(geo,new T.MeshPhysicalMaterial({map:texture(c),roughness:.28,clearcoat:1,clearcoatRoughness:.12}),0,25.1+y0,0);top.rotation.x=-Math.PI/2;top.castShadow=false;
       }
-      for (let i = 0; i < 3; i++) { const a = sl.p[i], b = sl.p[(i + 1) % 3]; rail([a[0] - 300, 12, a[1] - 500], [b[0] - 300, 12, b[1] - 500], 3.5, materials.rubber); cylinder(4, 25, materials.chrome, a[0] - 300, 13, a[1] - 500); }
+      for (let i = 0; i < 3; i++) { const a = sl.p[i], b = sl.p[(i + 1) % 3]; rail([a[0] - 300, 12 + y0, a[1] - 500], [b[0] - 300, 12 + y0, b[1] - 500], 3.5, materials.rubber); cylinder(4, 25, materials.chrome, a[0] - 300, 13 + y0, a[1] - 500); }
     }
-    for (const s of tb.saucers) { cylinder(s.r, .5, materials.dark, s.x - 300, 1, s.y - 500); torus(s.r + 1, 3, materials.chrome, s.x - 300, 3, s.y - 500); glow(s.x - 300, s.y - 500, 1.5, gold, s.r * 3.8, .45); }
+    for (const s of tb.saucers) { const y0 = fy(s); cylinder(s.r, .5, materials.dark, s.x - 300, 1 + y0, s.y - 500); torus(s.r + 1, 3, materials.chrome, s.x - 300, 3 + y0, s.y - 500); glow(s.x - 300, s.y - 500, 1.5 + y0, gold, s.r * 3.8, .45); }
     for (const sp of tb.spinners) {
-      rail([sp.x1 - 300, 27, sp.y1 - 500], [sp.x2 - 300, 27, sp.y2 - 500], 2, materials.chrome);
-      const m = box(sp.len - 8, 21, 2.5, materials.gold, (sp.x1 + sp.x2) / 2 - 300, 27, (sp.y1 + sp.y2) / 2 - 500); dynamics.push({ type: 'spinner', ref: sp, mesh: m });
+      const y0 = fy(sp);
+      rail([sp.x1 - 300, 27 + y0, sp.y1 - 500], [sp.x2 - 300, 27 + y0, sp.y2 - 500], 2, materials.chrome);
+      const spMat = mat(sp.col || gold, .72, .2, { emissive: sp.col || '#00f2ff', emissiveIntensity: sp.lit ? 1.1 : 0 });
+      const m = box(sp.len - 8, 21, 2.5, spMat, (sp.x1 + sp.x2) / 2 - 300, 27 + y0, (sp.y1 + sp.y2) / 2 - 500);
+      dynamics.push({ type: 'spinner', ref: sp, mesh: m, material: spMat });
     }
     for (const f of tb.flippers) {
-      const group = new T.Group(); group.position.set(f.x - 300, 9, f.y - 500); root.add(group);
+      const y0 = fy(f);
+      const group = new T.Group(); group.position.set(f.x - 300, 9 + y0, f.y - 500); root.add(group);
       const shape = new T.Shape(); shape.absarc(0, 0, f.r0, Math.PI / 2, Math.PI * 1.5, false); shape.lineTo(f.len, -f.r1); shape.absarc(f.len, 0, f.r1, -Math.PI / 2, Math.PI / 2, false); shape.closePath();
       const geo = new T.ExtrudeGeometry(shape, { depth: 10, bevelEnabled: true, bevelSegments: 2, bevelSize: 1.5, bevelThickness: 1.5 });
-      const m = mesh(geo, materials.rubber, 0, 0, 0, group); m.rotation.x = -Math.PI / 2;
-      const top = mesh(new T.ShapeGeometry(shape), materials.accent, 0, 11.6, 0, group); top.rotation.x = -Math.PI / 2; top.scale.set(.94, .60, 1);
-      cylinder(f.r0 * .52, 2, materials.chrome, 0, 13, 0, group); dynamics.push({ type: 'flipper', ref: f, mesh: group });
+      const fBodyMat = f.floor === 1 ? mat('#00e5ff', .35, .18, { emissive: '#00b8ff', emissiveIntensity: .75 }) : materials.rubber;
+      const fTopMat = f.floor === 1 ? new T.MeshPhysicalMaterial({ color: '#ffd24a', emissive: '#ffaa00', emissiveIntensity: .45, roughness: .16, metalness: .65, clearcoat: 1 }) : materials.accent;
+      const m = mesh(geo, fBodyMat, 0, 0, 0, group); m.rotation.x = -Math.PI / 2;
+      const top = mesh(new T.ShapeGeometry(shape), fTopMat, 0, 11.6, 0, group); top.rotation.x = -Math.PI / 2; top.scale.set(.94, .60, 1);
+      cylinder(f.r0 * .52, 2, f.floor === 1 ? materials.gold : materials.chrome, 0, 13, 0, group); dynamics.push({ type: 'flipper', ref: f, mesh: group });
     }
-    function lamp(x, y, r, col, test) { cylinder(r + 2, 1, materials.gold, x - 300, 1, y - 500); const m = mat(col, .05, .2, { emissive: col, emissiveIntensity: .25 }); cylinder(r, 1.3, m, x - 300, 2, y - 500); const halo=glow(x-300,y-500,3,col,r*5,.3); dynamics.push({ type: 'lamp', material: m, mesh:halo, test }); }
-    tb.rollovers.forEach(r => lamp(r.x, r.y, 7, gold, g => r.lit || r.flash > 0));
+    function lamp(x, y, r, col, test, yOff = 0) { cylinder(r + 2, 1, materials.gold, x - 300, 1 + yOff, y - 500); const m = mat(col, .05, .2, { emissive: col, emissiveIntensity: .25 }); cylinder(r, 1.3, m, x - 300, 2 + yOff, y - 500); const halo=glow(x-300,y-500,3+yOff,col,r*5,.3); dynamics.push({ type: 'lamp', material: m, mesh:halo, test }); }
+    tb.rollovers.forEach(r => lamp(r.x, r.y, 7, gold, g => r.lit || r.flash > 0, fy(r)));
     tb.status.mult.forEach((p, i) => lamp(p.x, p.y, 8, gold, g => g.mult >= i + 2));
     tb.status.mb.forEach((p, i) => lamp(p.x, p.y, 7, accent, g => g.multiball || g.mbProgress > i));
     lamp(tb.status.saver.x, tb.status.saver.y, 8, '#a3e5ad', g => g.saver > 0);
@@ -561,14 +683,21 @@
     for (const d of dynamics) {
       const r = d.ref;
       if (d.type === 'flipper') d.mesh.rotation.y = r.side > 0 ? -r.ang : Math.PI + r.ang;
-      else if (d.type === 'target') { d.mesh.position.y = r.up ? 13 : -12; d.mesh.material.emissiveIntensity = r.flash > 0 ? 1.9 : .08; }
+      else if (d.type === 'target') { const by = d.baseY != null ? d.baseY : 13; d.mesh.position.y = r.up ? by : by - 25; d.mesh.material.emissiveIntensity = r.flash > 0 ? 1.9 : .08; }
       else if (d.type === 'bumper') d.material.emissiveIntensity = r.flash > 0 ? 3.1 : r.lit ? .85 : .22;
       else if (d.type === 'halo') {
         d.mesh.material.opacity = r.flash > 0 ? 1 : r.lit ? .62 : .38;
         const sc = r.flash > 0 ? 1.28 : 1;
         d.mesh.scale.set(sc, sc, 1);
       }
-      else if (d.type === 'spinner') d.mesh.rotation.x = r.angle;
+      else if (d.type === 'spinner') {
+        d.mesh.rotation.x = r.angle;
+        if (d.material) {
+          const lit = !!r.lit, fl = Math.max(0, r.flash || 0);
+          d.material.emissive.set(lit ? (r.col || '#00f2ff') : '#ffd24a');
+          d.material.emissiveIntensity = fl > 0 ? 1.8 + fl * 2 : lit ? 0.9 + 0.4 * Math.sin(t * 7) : 0;
+        }
+      }
       else if (d.type === 'lamp') { const on=d.test(g);d.material.emissiveIntensity = on ? 1.9 : .12;d.mesh.material.opacity=on?.75:.05; }
       else if (d.type === 'plunger') d.mesh.position.z = 465 + g.plungerPull * 34;
       else if (d.type === 'shotArrow') {
@@ -600,13 +729,29 @@
         if (d.material) d.material.emissiveIntensity = heat;
         if (d.mesh) d.mesh.material.opacity = 0.55 + 0.35 * Math.sin(t * 4.2);
       }
+      else if (d.type === 'propJet') {
+        d.mesh.position.y = d.baseY + Math.sin(t * 2.6) * 4;
+        d.mesh.rotation.z = Math.sin(t * 1.9) * 0.16;
+        d.mesh.rotation.x = Math.cos(t * 2.2) * 0.06;
+        d.mesh.rotation.y = d.baseRot + Math.sin(t * 1.1) * 0.12;
+        if (d.material) d.material.emissiveIntensity = 1.4 + 0.7 * Math.sin(t * 14);
+        if (d.halo) d.halo.material.opacity = 0.45 + 0.25 * Math.sin(t * 14);
+      }
+      else if (d.type === 'propPrism') {
+        d.mesh.rotation.y = t * 1.6;
+        d.mesh.position.y = Math.sin(t * 2.4) * 3;
+        if (d.ring2) { d.ring2.rotation.z = t * 0.9; d.ring2.rotation.x = Math.PI / 2 + Math.sin(t * 1.3) * 0.35; }
+        if (d.material) d.material.emissiveIntensity = 0.85 + 0.45 * Math.sin(t * 4.5) + (g.flash || 0) * 1.2;
+        if (d.halo) d.halo.material.opacity = 0.45 + 0.3 * Math.sin(t * 4.5);
+      }
       else if (d.type === 'playLight') {
         d.light.intensity = 1.25 + (g.flash || 0) * 2.2 + (g.multiball ? 0.45 * Math.sin(t * 8) : 0);
       }
       else if (d.type === 'mover') {
-        d.mesh.position.set(r.x - 300, 2 + Math.sin(t * 5) * 1.5, r.y - 500);
+        const y0 = d.baseY || 0;
+        d.mesh.position.set(r.x - 300, 2 + y0 + Math.sin(t * 5) * 1.5, r.y - 500);
         d.mesh.rotation.y = Math.sin(t * 3.2) * 0.35;
-        if (d.halo) { d.halo.position.set(r.x - 300, 1.8, r.y - 500); d.halo.material.opacity = r.flash > 0 ? 1 : .6; }
+        if (d.halo) { d.halo.position.set(r.x - 300, 1.8 + y0, r.y - 500); d.halo.material.opacity = r.flash > 0 ? 1 : .6; }
         if (d.material) d.material.emissiveIntensity = r.flash > 0 ? 2.8 : 1.1;
       }
       else if (d.type === 'tunnelVortex') {
@@ -629,11 +774,65 @@
         d.mesh.material.opacity = fl;
         if (d.halo) d.halo.material.opacity = r.flash > 0 ? 0.95 : 0.45;
       }
+      else if (d.type === 'kickback') {
+        const armed = !!r.armed, fl = Math.max(0, r.flash || 0), rec = Math.max(0, r.recoil || 0);
+        const pulse = armed ? 0.65 + 0.35 * Math.sin(t * 5.5) : 0.15;
+        d.mesh.material.opacity = armed ? 0.72 + 0.28 * pulse : 0.22;
+        d.mesh.material.color.set(armed ? '#ffffff' : '#552222');
+        if (d.material) {
+          d.material.color.set(armed ? d.col : '#4a1216');
+          d.material.emissive.set(armed ? d.col : '#550a0f');
+          d.material.emissiveIntensity = fl > 0 ? 2.8 : armed ? 0.9 + 0.7 * pulse : 0.18;
+        }
+        if (d.tipMat) {
+          d.tipMat.emissive.set(armed ? d.col : '#3a0a0d');
+          d.tipMat.emissiveIntensity = fl > 0 ? 2.4 : armed ? 0.8 : 0.12;
+        }
+        if (d.halo) {
+          d.halo.material.color.set(armed ? d.col : '#550f14');
+          d.halo.material.opacity = fl > 0 ? 0.95 : armed ? 0.38 + 0.32 * pulse : 0.08;
+        }
+        if (d.springGroup) {
+          d.springGroup.position.z = d.baseZ - rec * 28;
+          d.springGroup.position.y = (d.baseY != null ? d.baseY : 8) + rec * 4;
+        }
+        if (d.springMesh) d.springMesh.scale.z = 1 + rec * 0.65;
+      }
     }
-    const ids = new Set(); for (const b of g.world.balls) { ids.add(b.id); let m = balls.get(b.id); if (!m) { m = mesh(new T.SphereGeometry(b.r, 32, 20), materials.ball); balls.set(b.id, m); } const onRamp=b.cap&&b.cap.kind==='ramp'; const inTunnel=b.cap&&b.cap.tunnelTo; const h=onRamp&&b.cap.height?b.cap.height(b.rampT):inTunnel?Math.sin((b.tunnelProg||0)*Math.PI)*14:0;m.position.set(b.x - 300, b.r + 2+h, b.y - 500); m.visible = !b.cap||onRamp||inTunnel; }
+    const deckH = (table && table.upperDecks && table.upperDecks[0] && table.upperDecks[0].h) || 76;
+    const ids = new Set();
+    for (const b of g.world.balls) {
+      ids.add(b.id);
+      let m = balls.get(b.id);
+      if (!m) {
+        m = mesh(new T.SphereGeometry(b.r, 32, 20), materials.ball);
+        const haloRing = new T.Mesh(
+          new T.RingGeometry(b.r * 1.1, b.r * 1.65, 28),
+          new T.MeshBasicMaterial({ color: '#00f2ff', transparent: true, opacity: 0.72, side: T.DoubleSide, depthWrite: false, toneMapped: false })
+        );
+        haloRing.rotation.x = -Math.PI / 2;
+        haloRing.position.y = -b.r + 1.5;
+        haloRing.visible = false;
+        m.add(haloRing);
+        m.userData.skyHalo = haloRing;
+        balls.set(b.id, m);
+      }
+      const onRamp = b.cap && b.cap.kind === 'ramp';
+      const inTunnel = b.cap && b.cap.tunnelTo;
+      const h = onRamp && b.cap.height
+        ? b.cap.height(b.rampT)
+        : inTunnel
+          ? (b.cap.tunnelTo && b.cap.tunnelTo.toFloor
+              ? Math.max(0, Math.min(1, b.tunnelProg || 0)) * (b.cap.tunnelTo.toZ || deckH)
+              : Math.sin((b.tunnelProg || 0) * Math.PI) * 14)
+          : (b.floor ? deckH : (b.z || 0));
+      m.position.set(b.x - 300, b.r + 2 + h, b.y - 500);
+      m.visible = !b.cap || onRamp || inTunnel;
+      if (m.userData.skyHalo) m.userData.skyHalo.visible = (b.floor === 1 && m.visible);
+    }
     const particles=(g.particles||[]).slice(0,240),pa=sparkMesh.geometry.attributes.position;
     particles.forEach((p,i)=>pa.setXYZ(i,p.x-300,8,p.y-500));pa.needsUpdate=true;sparkMesh.geometry.setDrawRange(0,particles.length);
-    for (const [id, m] of balls) if (!ids.has(id)) { root.remove(m); m.geometry.dispose(); balls.delete(id); }
+    for (const [id, m] of balls) if (!ids.has(id)) { root.remove(m); m.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material && c.material !== materials.ball) c.material.dispose(); }); balls.delete(id); }
     root.position.x = g.shake && g.shake.t > 0 ? Math.sin(g.time * 55) * g.shake.x * g.shake.t : 0;
     const key = Math.floor(g.dispScore || 0) + '/' + g.ballNo;
     if (key !== hudKey) { hudKey = key; const x = scoreCanvas.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0b131e'; x.fillRect(0, 0, 880, 96); x.fillStyle = '#ffcf5a'; x.font = 'bold 68px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(Math.floor(g.dispScore || 0)).padStart(6, '0'), 440, 50); scoreMap.needsUpdate = true; }
