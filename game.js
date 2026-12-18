@@ -6,11 +6,12 @@
   const $ = (id) => document.getElementById(id);
   const canvas = $('c'), ctx = canvas.getContext('2d');
   const PI = Math.PI;
+  const MAX_BALLS_PLAY = 3;
 
   const game = {
     state: 'menu', tIndex: 0, table: null, world: null,
-    score: 0, dispScore: 0, ballNo: 1, maxBalls: 3, mult: 1, bonus: 0, mbProgress: 0,
-    multiball: false, jackpot: 0, jackpots: 0, saver: 0, tilted: false, extraBalls: 0, extraGiven: false,
+    score: 0, dispScore: 0, ballNo: 1, maxBalls: 3, mult: 1, bonus: 0, mbProgress: 0, mbCount: 0,
+    multiball: false, jackpot: 0, jackpots: 0, saver: 0, tilted: false, extraBalls: 0, extraGiven: false, extraAwarded: 0, extraBankGiven: false,
     plungerPull: 0, particles: [], popups: [], msg: null, flash: 0, shake: { x: 0, y: 0, t: 0 },
     best: 0, ticker: '', timers: [], pendingSpawns: 0, nudgeE: 0, skill: 0, rampCombo: 0, rampTime: -99,
     bonusInfo: null, credits: 0, replayIdx: 0, specialLit: false, bellT: 0, reels: null, wordLit: 0, magnaE: 4, magnaOn: false, time: 0, stormT: 20, boostT: 0, spinBoostT: 0, bankDone: {},
@@ -48,6 +49,13 @@
     game.credits++; saveCredits(); A.play('knocker'); game.flash = 0.25;
     say('REPLAY', why || 'FREE GAME', '#ffe14a', 50, 2);
   }
+  const mbGoal = () => 4 + Math.min(3, game.mbCount || 0);
+  function grantExtraBall(why) {
+    if (game.extraAwarded >= 2) return false;
+    game.extraAwarded++; game.extraBalls++;
+    say('EXTRA BALL!', why || 'SHOOT AGAIN', '#4dff88', 48, 2.2); A.play('extra'); game.flash = 0.28;
+    return true;
+  }
   function add(p, x, y, col) {
     const before = game.score;
     game.score += p;
@@ -56,7 +64,8 @@
     const rp = game.table.replays;
     if (rp && game.replayIdx < rp.length && game.score >= rp[game.replayIdx]) { game.replayIdx++; replay('SCORE ' + rp[game.replayIdx - 1].toLocaleString('en-US')); }
     if (x != null && p >= 100) popup(x, y - 18, p.toLocaleString('en-US'), col, p >= 5000 ? 22 : 15);
-    if (!game.extraGiven && game.score >= 1000000) { game.extraGiven = true; game.extraBalls++; say('EXTRA BALL', 'SHOOT AGAIN', '#4dff88', 48); A.play('extra'); }
+    if (!game.extraGiven && game.score >= 300000) { game.extraGiven = true; grantExtraBall('300,000 POINTS'); }
+    if (game.extraAwarded < 2 && game.score >= 800000 && before < 800000) { grantExtraBall('800,000 POINTS'); }
   }
   function later(t, fn) { game.timers.push({ t, fn }); }
   const lbl = (k) => game.table.labels[k] || '';
@@ -82,6 +91,7 @@
   }
   function serveBall(auto) {
     if (auto || game.multiball) {
+      if (game.world.balls.length + game.pendingSpawns >= MAX_BALLS_PLAY) return;
       if (game.world.balls.some((x) => !x.cap && x.x > 545 && x.y > 900)) {
         game.pendingSpawns++;
         later(0.25, () => { game.pendingSpawns = Math.max(0, game.pendingSpawns - 1); serveBall(true); });
@@ -124,8 +134,8 @@
     game.tIndex = i;
     game.table = P.TABLES[i].build();
     game.world = new P.World(game.table, { event: onEvent });
-    game.score = 0; game.dispScore = 0; game.ballNo = 1; game.mbProgress = 0; game.jackpot = 0; game.jackpots = 0;
-    game.extraBalls = 0; game.extraGiven = false; game.particles = []; game.popups = []; game.timers = [];
+    game.score = 0; game.dispScore = 0; game.ballNo = 1; game.mbProgress = 0; game.mbCount = 0; game.jackpot = 0; game.jackpots = 0;
+    game.extraBalls = 0; game.extraGiven = false; game.extraAwarded = 0; game.extraBankGiven = false; game.particles = []; game.popups = []; game.timers = [];
     game.msg = null; game.bonusInfo = null; game.stormT = 15 + Math.random() * 15; game.skill = 0; game.wordLit = 0; game.rampCombo = 0;
     game.best = Math.max(0, ...loadHS(P.TABLES[i].id));
     game.maxBalls = game.table.balls || 3; game.replayIdx = 0; game.reels = null;
@@ -151,7 +161,7 @@
     lb.y = 954; lb.vy = -(800 + p * 1200); lb.lane = false;
     A.play('launch');
     game.plungerPull = 0;
-    if (game.state === 'ready') { game.state = 'play'; if (!game.saverGiven) { game.saver = 12; game.saverGiven = true; } }
+    if (game.state === 'ready') { game.state = 'play'; if (!game.saverGiven) { game.saver = 6; game.saverGiven = true; } }
     if (p > 0.8 && p < 0.93) game.skill = 5;
   }
   function endBall() {
@@ -204,16 +214,19 @@
     if (game.nudgeE > 3.6) tilt();
   }
   function startMultiball(s) {
-    game.multiball = true; game.mbProgress = 0; game.jackpot = 50000; game.saver = 20; game.pendingSpawns = 2;
+    if (game.multiball) return;
+    const need = Math.max(0, MAX_BALLS_PLAY - (game.world.balls.length + game.pendingSpawns));
+    game.multiball = true; game.mbProgress = 0; game.mbCount++; game.jackpot = 50000; game.saver = 6; game.pendingSpawns += need;
     A.play('multi'); say('MULTIBALL!', 'SHOOT THE JACKPOT', '#ff5a5a', 52, 2.5); game.flash = 0.5;
     s.timer = 1.2;
     const spawn = () => {
-      game.pendingSpawns--;
-      if (!game.world.balls.length) return;
-      if (s.ball) { later(0.35, spawn); game.pendingSpawns++; return; }
-      const b = game.world.addBall(s.x, s.y, 0, 0); b.cap = s; s.ball = b; s.timer = 0.02;
+      game.pendingSpawns = Math.max(0, game.pendingSpawns - 1);
+      if (!game.world.balls.length || game.world.balls.length >= MAX_BALLS_PLAY) return;
+      if (s.ball) { game.pendingSpawns++; later(0.35, spawn); return; }
+      const z = s.floor ? ((game.table.upperDecks && game.table.upperDecks[0] && game.table.upperDecks[0].h) || 76) : 0;
+      const b = game.world.addBall(s.x, s.y, 0, 0, { floor: s.floor || 0, z }); b.cap = s; s.ball = b; s.timer = 0.02;
     };
-    later(1.5, spawn); later(2.3, spawn);
+    for (let k = 0; k < need; k++) later(1.4 + k * 0.9, spawn);
   }
 
   function milestone() {
@@ -247,8 +260,8 @@
         const grp = tb.segs.filter((s) => s.kind === 'stand' && s.group === o.group);
         if (grp.every((s) => s.lit)) {
           const rearmed = rearmKickbacks();
-          add(10000 * skyMul, 282, 450); say(lbl('stand'), '10,000  +5s BALL SAVE' + (rearmed ? ' · KICKBACK ARMED!' : ''), th.lamp, 38); A.play('dropBank');
-          game.saver += 5; game.bonus += 3000; milestone();
+          add(10000 * skyMul, 282, 450); say(lbl('stand'), '10,000  +3s BALL SAVE' + (rearmed ? ' · KICKBACK ARMED!' : ''), th.lamp, 38); A.play('dropBank');
+          game.saver = Math.max(game.saver, 3); game.bonus += 3000; milestone();
           later(1.0, () => grp.forEach((s) => { s.lit = false; }));
         }
         break;
@@ -274,6 +287,7 @@
           later(1.2, () => { game.world.resetDrops(o.group); });
           if (groups.length > 1 && groups.every((g) => game.bankDone[g])) {
             add(100000, 282, 380); say('DOUBLE BANK', '100,000', '#fff', 44); game.bankDone = {};
+            if (!game.extraBankGiven && game.extraAwarded < 2) { game.extraBankGiven = true; grantExtraBall('DOUBLE BANK'); }
           } else if (groups.length === 1) game.bankDone = {};
         }
         break;
@@ -328,7 +342,22 @@
         break;
       }
       case 'saucer': {
-        if (o.tunnelTo) { const tn = o.tunnelTo; add(15000, o.x, o.y - 22, tn.col || th.lamp); A.play('wormhole'); burst(o.x, o.y, tn.col || th.glow, 18, 280); later((o.hold || 0.78) * 0.9, () => burst(tn.x, tn.y, tn.col || th.glow, 22, 340)); say(tn.label || 'SECRET TUNNEL!', 'SUBWAY TELEPORT +15,000', tn.col || th.glow, 40, 1.8); game.bonus += 2500; o.maxTimer = o.timer = o.hold || 0.78; if (!tb.numbers) { game.mbProgress++; milestone(); if (game.mbProgress >= 3) startMultiball(o); } break; }
+        if (o.tunnelTo) {
+          const tn = o.tunnelTo;
+          add(15000, o.x, o.y - 22, tn.col || th.lamp); A.play('wormhole');
+          burst(o.x, o.y, tn.col || th.glow, 18, 280);
+          later((o.hold || 0.78) * 0.9, () => burst(tn.x, tn.y, tn.col || th.glow, 22, 340));
+          say(tn.label || 'SECRET TUNNEL!', 'SUBWAY TELEPORT +15,000', tn.col || th.glow, 40, 1.8);
+          game.bonus += 2500; o.maxTimer = o.timer = o.hold || 0.78;
+          const hasLockSaucer = tb.saucers.some((s) => !s.tunnelTo && !s.kicker);
+          if (hasLockSaucer) {
+            milestone();
+          } else if (!tb.numbers && !game.multiball) {
+            game.mbProgress++; milestone();
+            if (game.mbProgress >= mbGoal()) startMultiball(o);
+          }
+          break;
+        }
         if (o.kicker && tb.numbers) {
           const lit = tb.rollovers.filter((r) => r.group === 'top' && r.lit).length;
           add(1000 * (1 + lit), o.x, o.y - 20, th.lamp); A.play('saucer'); game.bonus += 500; o.timer = 0.55;
@@ -349,11 +378,12 @@
           const jp = game.jackpot; add(jp, 282, 420); say('JACKPOT!', jp.toLocaleString('en-US'), '#ffe14a', 56, 2.2);
           game.jackpot += 25000; game.jackpots++; A.play('jackpot'); game.flash = 0.35; o.timer = 1.0;
         } else {
+          const goal = mbGoal();
           game.mbProgress++; game.bonus += 2000; milestone();
-          if (game.mbProgress >= 3) startMultiball(o);
+          if (game.mbProgress >= goal) startMultiball(o);
           else {
             const pts = 5000 * game.mbProgress;
-            if (!o.well) { add(pts, o.x, o.y - 24, th.lamp); say(lbl('saucer'), (3 - game.mbProgress) + ' MORE FOR MULTIBALL', th.lamp, 38); }
+            if (!o.well) { add(pts, o.x, o.y - 24, th.lamp); say(lbl('saucer'), (goal - game.mbProgress) + ' MORE FOR MULTIBALL', th.lamp, 38); }
             o.timer = o.well ? 0.8 : 1.0;
           }
         }
@@ -402,7 +432,10 @@
       }
       A.play('drain'); endBall();
     } else if (game.multiball) {
-      if (game.saver > 0) { say('BALL SAVED', '', '#4dff88', 36); A.play('saved'); serveBall(); return; }
+      if (game.saver > 0) {
+        if (w.balls.length + game.pendingSpawns < MAX_BALLS_PLAY) { say('BALL SAVED', '', '#4dff88', 36); A.play('saved'); serveBall(true); }
+        return;
+      }
       if (w.balls.length === 1 && game.pendingSpawns <= 0) {
         game.multiball = false; say('MULTIBALL OVER', '', '#fff', 36); game.jackpot = 0;
       }
