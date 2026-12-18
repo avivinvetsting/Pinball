@@ -75,7 +75,7 @@
     if (!lb) return;
     movePlunger(965);
     lb.y = 954;
-    lb.vy = -(1650 + Math.random() * 250);
+    lb.vy = -(1320 + Math.random() * 580);
     lb.lane = false;
     A.play('launch');
     if (game.state === 'ready') game.state = 'play';

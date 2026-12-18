@@ -49,9 +49,13 @@
 
     /* ---------- Left 3-Drop Bank (B-I-O) & Right 4-Drop Bank (N-I-C-!) ---------- */
     t.bank(74, 438, 114, 558, 3, 'bio', { back: 5 });
+    t.wall(20, 398, 74, 438, { e: 0.42 });
+    t.wall(114, 558, 20, 678, { e: 0.05 });
     t.post(74, 438, 3.5); t.post(114, 558, 3.5);
 
     t.bank(491, 428, 448, 566, 4, 'nic', { back: -5 });
+    t.wall(545, 386, 491, 428, { e: 0.42 });
+    t.wall(448, 566, 545, 614, { e: 0.35 });
     t.post(491, 428, 3.5); t.post(448, 566, 3.5);
 
     /* ---------- Mid-field Bonus Ladder Rollovers ---------- */
@@ -78,7 +82,7 @@
     });
 
     /* ---------- Left Outlane KICKBACK & Inlane Guide Posts ---------- */
-    t.kickback(38, 792, { w: 34, h: 48, vx: 12, vy: -1520, col: '#ffd24a', label: 'BIONIC SAVE' });
+    t.kickback(38, 792, { w: 34, h: 48, vx: -10, vy: -1520, col: '#ffd24a', label: 'BIONIC SAVE' });
     t.passive(56, 680, 7);
     t.passive(509, 680, 7);
 
@@ -91,8 +95,8 @@
     t.structures.push(
       { pts: orbitIslandL.slice(0, -1), h: 22, col: '#7a1222', trim: '#ffd24a', label: 'ORBIT L' },
       { pts: orbitIslandR.slice(0, -1), h: 22, col: '#7a1222', trim: '#ff4757', label: 'ORBIT R' },
-      { pts: [[69, 440], [74, 438], [114, 558], [109, 560]], h: 28, col: '#7a1222', trim: '#ffd24a', label: 'B-I-O' },
-      { pts: [[491, 428], [496, 430], [453, 568], [448, 566]], h: 28, col: '#7a1222', trim: '#ff3b4f', label: 'N-I-C-!' },
+      { pts: [[20, 398], [74, 438], [114, 558], [20, 678]], h: 28, col: '#7a1222', trim: '#ffd24a', label: 'B-I-O' },
+      { pts: [[545, 386], [491, 428], [448, 566], [545, 614]], h: 28, col: '#7a1222', trim: '#ff3b4f', label: 'N-I-C-!' },
       { pts: [[20, 885], [175, 955], [195, 998], [20, 998]], h: 22, col: '#2e0b1a', trim: '#ffd24a', label: 'BIONIC ACE' },
       { pts: [[545, 885], [390, 955], [370, 998], [545, 998]], h: 22, col: '#2e0b1a', trim: '#ff3b4f', label: 'MACH 5' }
     );

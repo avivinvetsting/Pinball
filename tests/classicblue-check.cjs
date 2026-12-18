@@ -57,6 +57,25 @@ function isSolid(tb, x, y) {
   report(!w2.balls.includes(b2) || b2.y > 120, `plunger: after 8s ball y=${w2.balls.includes(b2) ? Math.round(b2.y) : 'drained'}`);
 }
 
+// 1b. Plunger Multi-Speed No-Direct-Outlane-Drain Check (kickbacks disabled)
+{
+  const plungerSpeeds = [-1350, -1500, -1650, -1800, -2000, -2300, -2600];
+  const bad = [];
+  for (const vy of plungerSpeeds) {
+    let hitBumper = false;
+    const tb = def.build(), w = new P.World(tb, { event: (type) => { if (type === 'bumper') hitBumper = true; } });
+    for (const kb of tb.kickbacks || []) kb.armed = false;
+    const b = w.addBall(562.5, 954, 0, vy);
+    let reachedMain = false;
+    for (let i = 0; i < 480 * 5 && w.balls.includes(b); i++) {
+      w.step();
+      if (!reachedMain && ((b.x > 160 && b.x < 410 && b.y > 760) || hitBumper)) reachedMain = true;
+      if (!reachedMain && b.x < 56 && b.y > 700) { bad.push(vy); break; }
+    }
+  }
+  report(bad.length === 0, `plunger multi-speed no-direct-outlane: ${bad.length}/${plungerSpeeds.length} direct outlane drains${bad.length ? ' at ' + bad.join(',') : ''}`);
+}
+
 // 2. Grid reachability + return check for all major features
 const grid = [];
 for (const y of [660, 720, 780]) {
@@ -159,14 +178,15 @@ for (const tg of targets) {
   const kb = tb.kickbacks[0];
   const armedBefore = kb.armed;
   const b = w.addBall(38, 740, 0, 320);
-  let minY = 1e9;
+  let minY = 1e9, hitRightOutlane = false;
   for (let i = 0; i < 480 * 3 && w.balls.includes(b); i++) {
     w.step();
     minY = Math.min(minY, b.y);
+    if (b.x > 509 && b.y > 700) hitRightOutlane = true;
   }
   report(
-    armedBefore && ev.includes('kickback') && minY < 450 && kb.armed === false,
-    `kickback: fired=${ev.includes('kickback')} minY=${Math.round(minY)} armedAfter=${kb.armed}`
+    armedBefore && ev.includes('kickback') && minY < 450 && !hitRightOutlane && kb.armed === false,
+    `kickback: fired=${ev.includes('kickback')} minY=${Math.round(minY)} rightOutlane=${hitRightOutlane} armedAfter=${kb.armed}`
   );
 }
 

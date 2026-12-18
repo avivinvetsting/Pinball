@@ -81,8 +81,10 @@
       curves: [[[392, 372], [428, 315], [434, 265], [408, 224]]],
     });
 
-    /* Left 3-Drop Target Bank (P-R-O) */
+    /* Left 3-Drop Target Bank (P-R-O) & Sealed Left Orbit Deflector Shoulder */
     t.bank(66, 448, 102, 558, 3, 'pro', { back: 5 });
+    t.wall(20, 384, 66, 448, { e: 0.42 });
+    t.wall(102, 558, 20, 678, { e: 0.05 });
     t.post(66, 448, 3.5); t.post(102, 558, 3.5);
 
     /* Right 3-Standup Target Bank (10X) */
@@ -95,7 +97,10 @@
         { kind: 'stand', group: '10x', e: 0.35, vis: false }
       );
     }
-    t.poly([[501, 470], [514, 474], [484, 568], [471, 564], [501, 470]], { e: 0.35 });
+    t.wall(496, 466, 501, 470, { e: 0.35 });
+    t.wall(501, 470, 471, 564, { e: 0.35 });
+    t.wall(545, 434, 496, 466, { e: 0.42 });
+    t.wall(471, 564, 545, 608, { e: 0.35 });
     t.post(496, 466, 3.5); t.post(466, 564, 3.5);
 
     /* Mid-field Chevron Rollovers */
@@ -104,7 +109,7 @@
     t.rollover(282, 704, 'mid', 2, 11);
 
     /* Left Outlane KICKBACK & Inlane Guide Posts */
-    t.kickback(38, 792, { w: 34, h: 48, vx: 10, vy: -1520, col: '#00f2ff', label: 'LASER SAVE' });
+    t.kickback(38, 792, { w: 34, h: 48, vx: -10, vy: -1520, col: '#00f2ff', label: 'LASER SAVE' });
     t.passive(56, 680, 7);
     t.passive(509, 680, 7);
 
@@ -116,8 +121,8 @@
       { pts: orbitIslandL.slice(0, -1), h: 22, col: '#0b2248', trim: '#00e5ff', label: 'ORBIT L' },
       { pts: rightLoopWall.slice(0, -1), h: 22, col: '#0b2248', trim: '#00e5ff', label: 'WARP LANE' },
       { pts: diamondPts, h: 16, col: '#133d82', trim: '#00e5ff', label: 'SAPPHIRE' },
-      { pts: [[61, 450], [66, 448], [102, 558], [97, 560]], h: 28, col: '#0b2248', trim: '#00e5ff', label: 'P-R-O' },
-      { pts: [[501, 470], [514, 474], [484, 568], [471, 564]], h: 28, col: '#0b2248', trim: '#ffb830', label: '10X' },
+      { pts: [[20, 384], [66, 448], [102, 558], [20, 678]], h: 26, col: '#0b2248', trim: '#00e5ff', label: 'P-R-O' },
+      { pts: [[545, 434], [496, 466], [471, 564], [545, 608]], h: 26, col: '#0b2248', trim: '#ffb830', label: '10X' },
       { pts: [[20, 885], [175, 955], [195, 998], [20, 998]], h: 22, col: '#061126', trim: '#00e5ff', label: 'SKY DECK PRO' },
       { pts: [[545, 885], [390, 955], [370, 998], [545, 998]], h: 22, col: '#061126', trim: '#ffcf5a', label: '2-FLOOR EDITION' }
     );
