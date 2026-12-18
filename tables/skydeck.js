@@ -26,6 +26,9 @@
     /* Top 1-2-3 Rollover Lanes */
     t.topLanes([234, 282, 330], 98);
 
+    /* Top-Arch One-Way Gate: deflects fast plunger / multiball auto-launches down into Top 1-2-3 & Pop Bumpers while letting Left Orbit shots pass cleanly through */
+    t.wall(210, 30, 162, 122, { oneWay: true, nx: 0.89, ny: 0.46, e: 0.55 });
+
     /* Sweeping Left Outer Orbit & High-Speed Spinner */
     const orbitIslandL = [
       [88, 342], [84, 240], [108, 162], [156, 116],

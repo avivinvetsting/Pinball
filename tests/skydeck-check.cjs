@@ -69,23 +69,36 @@ function isSolidFloor1(tb, x, y) {
   report(!w2.balls.includes(b2) || b2.y > 120, `plunger: after 8s ball y=${w2.balls.includes(b2) ? Math.round(b2.y) : 'drained'}`);
 }
 
-// 1b. Plunger Multi-Speed No-Direct-Outlane-Drain Check (kickbacks disabled)
+// 1b. Plunger Multi-Speed No-Direct-Outlane-Drain & Top-Arch Gate Check (kickbacks disabled)
 {
   const plungerSpeeds = [-1350, -1500, -1650, -1800, -2000, -2300, -2600];
-  const bad = [];
+  const gateSpeeds = new Set([-1500, -1650, -1800, -2000, -2300, -2600]);
+  const bad = [], missedUpper = [];
+  let leftBypass = 0;
   for (const vy of plungerSpeeds) {
-    let hitBumper = false;
-    const tb = def.build(), w = new P.World(tb, { event: (type) => { if (type === 'bumper') hitBumper = true; } });
+    let hitBumper = false, hitUpperAction = false;
+    const tb = def.build(), w = new P.World(tb, {
+      event: (type, obj) => {
+        if (type === 'bumper') { hitBumper = true; hitUpperAction = true; }
+        if (type === 'saucer' || (type === 'rollover' && obj && obj.group === 'top')) hitUpperAction = true;
+      },
+    });
     for (const kb of tb.kickbacks || []) kb.armed = false;
     const b = w.addBall(562.5, 954, 0, vy);
-    let reachedMain = false;
+    let reachedMain = false, bypassed = false;
     for (let i = 0; i < 480 * 5 && w.balls.includes(b); i++) {
       w.step();
+      if (!hitUpperAction && ((b.x < 150 && b.y < 160) || (i < 480 * 1.2 && b.x < 100))) bypassed = true;
       if (!reachedMain && ((b.x > 160 && b.x < 410 && b.y > 760) || hitBumper)) reachedMain = true;
       if (!reachedMain && b.x < 56 && b.y > 700) { bad.push(vy); break; }
     }
+    if (gateSpeeds.has(vy)) {
+      if (!hitUpperAction) missedUpper.push(vy);
+      if (bypassed) leftBypass++;
+    }
   }
   report(bad.length === 0, `plunger multi-speed no-direct-outlane: ${bad.length}/${plungerSpeeds.length} direct outlane drains${bad.length ? ' at ' + bad.join(',') : ''}`);
+  report(missedUpper.length === 0 && leftBypass === 0, `plunger top-arch gate sweep: ${gateSpeeds.size - missedUpper.length}/${gateSpeeds.size} hit top/bumpers, leftBypass=${leftBypass}${missedUpper.length ? ' missed ' + missedUpper.join(',') : ''}`);
 }
 
 // 2. Floor 0 reachability + return check (including SKY RAMP -> floor 1 & SKY TELEPORT -> floor 1)

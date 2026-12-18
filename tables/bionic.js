@@ -25,6 +25,9 @@
     /* ---------- Top 3 Rollover Lanes ---------- */
     t.topLanes([232, 282, 332], 106);
 
+    /* ---------- Top-Arch One-Way Gate (deflects plunger launches into Top Lanes & Pop Bumpers; passes Left Orbit shots) ---------- */
+    t.wall(188, 30, 166, 128, { oneWay: true, nx: 0.97, ny: 0.22, e: 0.22 });
+
     /* ---------- Dual Upper Orbit Arches & High-Speed Spinners ---------- */
     const orbitIslandL = [
       [76, 360], [76, 228], [116, 152], [166, 126],
